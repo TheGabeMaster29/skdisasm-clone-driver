@@ -366,13 +366,7 @@ FMDoNext:
 ; sub_71D22:
 FMSetFreq:
 	subi.b	#$80,d5				; Make it a zero-based index
-	bne.s	.note
-	; A rest has to come back here so FMDoNext can read the duration.
-	; Branching to TrackSetRest returns past that read, the timeout
-	; stays 0, and the next frame wraps it to 255.
-	bsr.w	FMSetRest
-	rts
-.note:
+	beq.w	FMSetRest
 	add.b	SMPS_Track.Transpose(a5),d5	; Add track transposition
     if SMPS_Asserts
 	; Crash upon encountering out-of-bound notes
@@ -419,7 +413,7 @@ SetDuration:
 ; S3's Z80 silences an FM rest but keeps the last pitch. A following
 ; duration-only byte then keys that pitch again. Mini-Boss (Sonic 3)
 ; writes the opening FM2 bass that way (nRst,$03,$05): the $05 is the
-; note that was missing once the rest's own duration was being read.
+; note that was missing because the rest cleared the pitch.
 ; SFX, and any song whose header byte 5 is clear, still drop the pitch.
 FMSetRest:
 	tst.b	SMPS_RAM.variables.v_s3_fm_rest(a6)
