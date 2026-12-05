@@ -161,7 +161,12 @@ smpsHeaderChan macro fm,psg,pwm
 	else
 		dc.b	$00
 	endif
-	dc.b	$00
+	; Unused by the tempo reader. 1 selects Sonic 3 PSG rest/tie behaviour.
+	if SourceDriver>=3
+		dc.b	$01
+	else
+		dc.b	$00
+	endif
 	endm
 
 ; Header - Set up Tempo

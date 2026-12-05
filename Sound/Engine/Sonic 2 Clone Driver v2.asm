@@ -360,7 +360,7 @@ FMSetFreq:
 	illegal
 .legal:
     endif
-	andi.w	#$7F,d5				; Clear high byte and sign bit
+	andi.w	#$FF,d5				; Keep the full unsigned transposed note
 	add.w	d5,d5
 	move.w	FMFrequencies(pc,d5.w),SMPS_Track.Freq(a5)
 	rts
@@ -368,18 +368,34 @@ FMSetFreq:
 
 ; ===========================================================================
 ; ---------------------------------------------------------------------------
-; FM Note Values: b-0 to a#8
+; FM Note Values: full unsigned note byte.
+; Retail SMPS Z80 keeps the transposed note and wraps the octave in the
+; block field. Index 0 is unused (it is the rest). C is index 1.
 ; ---------------------------------------------------------------------------
 ; word_72790: FM_Notes:
 FMFrequencies:
-	dc.w $025E,$0284,$02AB,$02D3,$02FE,$032D,$035C,$038F,$03C5,$03FF,$043C,$047C
-	dc.w $0A5E,$0A84,$0AAB,$0AD3,$0AFE,$0B2D,$0B5C,$0B8F,$0BC5,$0BFF,$0C3C,$0C7C
-	dc.w $125E,$1284,$12AB,$12D3,$12FE,$132D,$135C,$138F,$13C5,$13FF,$143C,$147C
-	dc.w $1A5E,$1A84,$1AAB,$1AD3,$1AFE,$1B2D,$1B5C,$1B8F,$1BC5,$1BFF,$1C3C,$1C7C
-	dc.w $225E,$2284,$22AB,$22D3,$22FE,$232D,$235C,$238F,$23C5,$23FF,$243C,$247C
-	dc.w $2A5E,$2A84,$2AAB,$2AD3,$2AFE,$2B2D,$2B5C,$2B8F,$2BC5,$2BFF,$2C3C,$2C7C
-	dc.w $325E,$3284,$32AB,$32D3,$32FE,$332D,$335C,$338F,$33C5,$33FF,$343C,$347C
-	dc.w $3A5E,$3A84,$3AAB,$3AD3,$3AFE,$3B2D,$3B5C,$3B8F,$3BC5,$3BFF,$3C3C,$3C7C
+	dc.w $AAFE,$0284,$02AB,$02D3,$02FE,$032D,$035C,$038F,$03C5,$03FF,$043C,$047C
+	dc.w $04C0,$0A84,$0AAB,$0AD3,$0AFE,$0B2D,$0B5C,$0B8F,$0BC5,$0BFF,$0C3C,$0C7C
+	dc.w $0CC0,$1284,$12AB,$12D3,$12FE,$132D,$135C,$138F,$13C5,$13FF,$143C,$147C
+	dc.w $14C0,$1A84,$1AAB,$1AD3,$1AFE,$1B2D,$1B5C,$1B8F,$1BC5,$1BFF,$1C3C,$1C7C
+	dc.w $1CC0,$2284,$22AB,$22D3,$22FE,$232D,$235C,$238F,$23C5,$23FF,$243C,$247C
+	dc.w $24C0,$2A84,$2AAB,$2AD3,$2AFE,$2B2D,$2B5C,$2B8F,$2BC5,$2BFF,$2C3C,$2C7C
+	dc.w $2CC0,$3284,$32AB,$32D3,$32FE,$332D,$335C,$338F,$33C5,$33FF,$343C,$347C
+	dc.w $34C0,$3A84,$3AAB,$3AD3,$3AFE,$3B2D,$3B5C,$3B8F,$3BC5,$3BFF,$3C3C,$3C7C
+	dc.w $3CC0,$4284,$42AB,$42D3,$42FE,$432D,$435C,$438F,$43C5,$43FF,$443C,$447C
+	dc.w $44C0,$4A84,$4AAB,$4AD3,$4AFE,$4B2D,$4B5C,$4B8F,$4BC5,$4BFF,$4C3C,$4C7C
+	dc.w $4CC0,$5284,$52AB,$52D3,$52FE,$532D,$535C,$538F,$53C5,$53FF,$543C,$547C
+	dc.w $54C0,$5A84,$5AAB,$5AD3,$5AFE,$5B2D,$5B5C,$5B8F,$5BC5,$5BFF,$5C3C,$5C7C
+	dc.w $5CC0,$6284,$62AB,$62D3,$62FE,$632D,$635C,$638F,$63C5,$63FF,$643C,$647C
+	dc.w $64C0,$6A84,$6AAB,$6AD3,$6AFE,$6B2D,$6B5C,$6B8F,$6BC5,$6BFF,$6C3C,$6C7C
+	dc.w $6CC0,$7284,$72AB,$72D3,$72FE,$732D,$735C,$738F,$73C5,$73FF,$743C,$747C
+	dc.w $74C0,$7A84,$7AAB,$7AD3,$7AFE,$7B2D,$7B5C,$7B8F,$7BC5,$7BFF,$7C3C,$7C7C
+	dc.w $7CC0,$8284,$82AB,$82D3,$82FE,$832D,$835C,$838F,$83C5,$83FF,$843C,$847C
+	dc.w $84C0,$8A84,$8AAB,$8AD3,$8AFE,$8B2D,$8B5C,$8B8F,$8BC5,$8BFF,$8C3C,$8C7C
+	dc.w $8CC0,$9284,$92AB,$92D3,$92FE,$932D,$935C,$938F,$93C5,$93FF,$943C,$947C
+	dc.w $94C0,$9A84,$9AAB,$9AD3,$9AFE,$9B2D,$9B5C,$9B8F,$9BC5,$9BFF,$9C3C,$9C7C
+	dc.w $9CC0,$A284,$A2AB,$A2D3,$A2FE,$A32D,$A35C,$A38F,$A3C5,$A3FF,$A43C,$A47C
+	dc.w $A4C0,$AA84,$AAAB,$AAD3
 
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
@@ -1106,6 +1122,11 @@ Sound_PlayBGM:
 	bclr	#f_1up_playing,SMPS_RAM.variables.bitfield2(a6)
 ; loc_7202C:
 .bgm_loadMusic:
+	; Reset Mega PCM's pan shadow to centre. Track RAM is already set to $C0
+	; below, but Mega PCM keeps a separate pan so it can restore music after
+	; a DAC SFX. Without this, a song that never sends its own pan command
+	; keeps the previous song's left- or right-only DAC pan.
+	MPCM_setPan	#$C0
 
 	if MSUMode
 	; If CDA is playing, stop it
@@ -1197,6 +1218,9 @@ Sound_PlayBGM:
 	lea	SMPS_RAM.v_music_psg_tracks(a6),a1
 ; loc_72126:
 .bgm_psgloadloop:
+	; Header byte 5 is 1 for Sonic 3 / S&K / S3D songs. PSG tracks do not use
+	; the FM voice pointer, so keep that mode in an otherwise unused byte.
+	move.b	5(a3),SMPS_Track.VoicePtr+1(a1)
 	bset	#7,SMPS_Track.PlaybackControl(a1)	; Initial playback control: set 'track playing' bit
 	move.b	d4,SMPS_Track.TempoDivider(a1)
 	move.b	d6,SMPS_Track.StackPointer(a1)		; Set "gosub" (coord flag F8h) stack init value
@@ -2415,6 +2439,9 @@ PSGUpdateTrack:
 
 ; sub_72878:
 PSGDoNext:
+	; Remember whether this channel was already resting. A tied note is
+	; decoded after this bit is cleared, and Sonic 3 needs the old state.
+	move.b	SMPS_Track.PlaybackControl(a5),SMPS_Track.VoicePtr+2(a5)
 	bclr	#1,SMPS_Track.PlaybackControl(a5)	; Clear 'track at rest' bit
 	movea.l	SMPS_Track.DataPointer(a5),a4	; Get track data pointer
 ; loc_72880:
@@ -2428,6 +2455,16 @@ PSGDoNext:
 ; ===========================================================================
 ; loc_72890:
 .gotnote:
+	; Sonic 3 stays silent when a tie follows an envelope note-off. Clearing
+	; the rest here retriggers the PSG, which holds HCZ2's noise channel.
+	tst.b	SMPS_Track.VoicePtr+1(a5)
+	beq.s	.nativeRestReady
+	btst	#4,SMPS_Track.PlaybackControl(a5)
+	beq.s	.nativeRestReady
+	btst	#1,SMPS_Track.VoicePtr+2(a5)
+	beq.s	.nativeRestReady
+	bset	#1,SMPS_Track.PlaybackControl(a5)
+.nativeRestReady:
 	tst.b	d5			; Is it a note?
     if SMPS_Asserts
 	; Crash upon detecting note-rest-duration-duration behaviour
@@ -2483,7 +2520,13 @@ PSGSetFreq:
 ; loc_728CA:
 .restpsg:
 	bset	#1,SMPS_Track.PlaybackControl(a5)	; Set 'track at rest' bit
+	; Sonic 3 keeps the last PSG frequency across a rest. The next
+	; duration-only event plays it again, including fixed noise at frequency 0.
+	; S1/S2 songs still invalidate the frequency so a bare duration stays silent.
+	tst.b	SMPS_Track.VoicePtr+1(a5)
+	bne.s	.nativeRestFrequency
 	move.w	#-1,SMPS_Track.Freq(a5)			; Invalidate note frequency
+.nativeRestFrequency:
 	; Clownacy | Sonic 2's driver doesn't continue to FinishTrackUpdate
 	bra.w	PSGNoteOff
 ; End of function PSGSetFreq
@@ -2582,6 +2625,13 @@ PSGDoVolFX_Loop:
 
 ; sub_7296A:
 SetPSGVolume:
+	; A tie on a Sonic 3 PSG channel must not write volume. Doing so
+	; releases the envelope's silence and the noise note keeps sounding.
+	tst.b	SMPS_Track.VoicePtr+1(a5)
+	beq.s	.nativeVolumeReady
+	btst	#4,SMPS_Track.PlaybackControl(a5)
+	bne.s	locret_7298A
+.nativeVolumeReady:
 	btst	#1,SMPS_Track.PlaybackControl(a5)	; Is track at rest?
 	bne.s	locret_7298A				; Return if so
 	btst	#2,SMPS_Track.PlaybackControl(a5)	; Is SFX overriding?
@@ -2624,7 +2674,7 @@ PSGCheckNoteFill:
 	; but for the sake of forwards compatibility, it's here
 VolEnvJump2Idx:
 	move.b	1(a0,d1.w),SMPS_Track.VolEnvIndex(a5)	; Change flutter index to the byte following the flag
-	bra.s	PSGDoVolFX_Loop
+	bra.w	PSGDoVolFX_Loop
 
 ; ===========================================================================
 
