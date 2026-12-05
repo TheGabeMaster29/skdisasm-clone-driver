@@ -1,10 +1,5 @@
-You can use this source code for your projects. No problem. :)
-
-Port by TheBlad768
-
-The sound driver is ported from SCE:
-
-See: https://github.com/TheBlad768/Sonic-Clean-Engine-S.C.E.-
+My personal fork of Clone Driver v2 with several fixes and new settings.
+Options for new settings default to Sonic 3-faithful selections.
 
 # DISCLAIMER
 
