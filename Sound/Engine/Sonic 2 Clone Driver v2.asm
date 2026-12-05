@@ -121,6 +121,9 @@ SMPS_UpdateDriver:
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
 UpdateMusic:
+    if SMPS_DelayFirstFrame
+	bsr.w	TempoWait
+    endif
 	lea	SMPS_RAM.v_music_dac_track(a6),a5
 	tst.b	SMPS_Track.PlaybackControl(a5)		; Is DAC track playing?
 	bpl.s	.dacdone				; Branch if not
@@ -162,10 +165,14 @@ UpdateMusic:
 	dbf	d7,.bgmpwmloop
     endif
 
+    if SMPS_DelayFirstFrame
+	rts
+    else
 	; This has been moved to after the UpdateTrack calls to prevent
 	; tracks being delayed on their first frame of playback, causing
 	; hanging notes.
 	bra.w	TempoWait
+    endif
 ; End of function UpdateMusic
 
 
@@ -1178,8 +1185,12 @@ Sound_PlayBGM:
 ; loc_72068:
 .nospeedshoes:
 	move.b	d0,SMPS_RAM.variables.v_main_tempo(a6)
+    if SMPS_DelayFirstFrame
+	move.b	d0,SMPS_RAM.variables.v_main_tempo_timeout(a6)	; Start the counter at the tempo, as the Z80 driver does
+    else
 	moveq	#0,d1
 	move.b	d1,SMPS_RAM.variables.v_main_tempo_timeout(a6)	; Clownacy | Cleared to avoid unintended overflow on first frame of playback
+    endif
 	move.b	#5,SMPS_RAM.variables.v_pal_audio_countdown(a6)	; Clownacy | "reset PAL update tick to 5 (update immediately)"
 	movea.l	a4,a3
 
