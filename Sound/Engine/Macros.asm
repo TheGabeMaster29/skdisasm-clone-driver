@@ -169,23 +169,37 @@ SMPS_startZ80_safe macro
 ; Sonic 1 on Nuked overclock keeps its FM music; the known miss
 ; is the SEGA sample cutting short, which this gap is not.
 ;
-; SMPS_settleYMAddress is that retail gap. SMPS_waitYM spins only while
-; bit 7 is set, so Kega Fusion (flag never rises) pays one read, not a
-; five-read poll and not a nop countdown.
+; SMPS_waitYM spins only while bit 7 is set. A status read from the
+; YM is a slow Z80-space access, so the address/data gap is eight
+; NOPs (32 cycles, 17 YM clocks at 175%) and does not read the flag.
+; Nuked does not raise BUSY on an address write, so that read was
+; only costing time.
 ;
 ; Retail stops the Z80 for the whole update and does not write $2A
 ; between registers. Mega PCM restarts the Z80 after every write, so
 ; the DAC address has to be put back first. A data write leaves BUSY
 ; low for 2 YM cycles (21 CPU cycles at 175%) and then high for 32.
-; Eight NOPs put the following SMPS_waitYM after that rise through
-; about 300%. Nuked and GPGX discrete/ASIC then spin until BUSY clears,
-; which is when $2A may be written. A core that never raises BUSY takes
-; one read and continues. 500% can still sample the low gap and write
-; $2A early; 175% does not.
+; Eight NOPs put the following check after that rise through about
+; 300%. If the flag is set, SMPS_waitYM spins until it clears. 500%
+; can still sample the low gap.
 ; SMPS_waitYM itself does not time out: BUSY clears on its own only while
 ; the Z80 is stopped. MPCM_stopZ80 masks interrupts for that whole window
 ; so a water H-int cannot restart the Z80 and leave bit 7 stuck.
-; SMPS_delayYM stays the 12-cycle pad used when stopping the Z80.
+;
+; SMPS_DelayFirstFrame stays 1. That runs the tempo add before the
+; notes. Data Select's tempo is $40, so the add does not overflow on
+; the first frame and does not insert an extra music tick. The lag on
+; that default is the per-write cost: every FM write was still doing a
+; YM status read between address and data, and another eight NOPs plus
+; a read before $2A, on a frame that also loads several voices.
+;
+; The first write probes. If bit 7 rises, f_ym_has_busy is set and
+; later writes keep the eight-NOP gap and the spin. If it never rises,
+; f_ym_no_busy is set. Later writes skip the address gap (the data
+; move is already two internal cycles at stock speed) and use the old
+; three NOPs plus one busy check before $2A. Song init clears both
+; bits, so the next song probes once. SMPS_delayYM stays the 12-cycle
+; pad used when stopping the Z80.
 ; ---------------------------------------------------------------------------
 
 SMPS_delayYM macro
@@ -199,15 +213,46 @@ SMPS_waitYM macro
 	bmi.s	.loop	; 10(2/0) | 8(1/0)
     endm
 
-; Retail Sonic 1: 3 NOPs, then one busy check, then the data byte.
+; Eight NOPs (32 cycles) cover 17 YM-input clocks at 175%. Skipped
+; once a core has shown that BUSY never rises.
 SMPS_settleYMAddress macro
-	SMPS_delayYM
-	SMPS_waitYM
+	btst	#f_ym_no_busy,(Clone_Driver_RAM+SMPS_RAM.variables.bitfield2).w
+	bne.s	.fast
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+.fast:
     endm
 
-; Eight NOPs (32 cycles) cover the 2-cycle low gap at 175% (21 cycles).
-; Then spin only while BUSY is actually set.
+; Probe on the first writes. After that, Fusion takes the short pad
+; and Nuked keeps the eight NOPs plus the spin.
 SMPS_waitYMData macro
+	btst	#f_ym_no_busy,(Clone_Driver_RAM+SMPS_RAM.variables.bitfield2).w
+	bne.s	.short
+	btst	#f_ym_has_busy,(Clone_Driver_RAM+SMPS_RAM.variables.bitfield2).w
+	bne.s	.known
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	tst.b	(a0)
+	bmi.s	.risen
+	bset	#f_ym_no_busy,(Clone_Driver_RAM+SMPS_RAM.variables.bitfield2).w
+	bra.s	.out
+.risen:
+	bset	#f_ym_has_busy,(Clone_Driver_RAM+SMPS_RAM.variables.bitfield2).w
+	SMPS_waitYM
+	bra.s	.out
+.known:
 	nop
 	nop
 	nop
@@ -217,6 +262,11 @@ SMPS_waitYMData macro
 	nop
 	nop
 	SMPS_waitYM
+	bra.s	.out
+.short:
+	SMPS_delayYM
+	SMPS_waitYM
+.out:
     endm
 
 ; ---------------------------------------------------------------------------

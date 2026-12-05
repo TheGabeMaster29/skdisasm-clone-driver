@@ -2517,9 +2517,9 @@ WriteFMI:
 	lea	(SMPS_ym2612_a0).l,a0			; 12(3/0)
 	SMPS_waitYM
 	move.b	d0,(a0)						; 8(1/1)
-	SMPS_settleYMAddress					; retail gap: 3 NOPs, then one busy check
+	SMPS_settleYMAddress					; 8 NOPs at 175%; skipped if BUSY never rises
 	move.b	d1,SMPS_ym2612_d0-SMPS_ym2612_a0(a0)	; 12(2/1)
-	SMPS_waitYMData						; if BUSY rose, spin until it clears
+	SMPS_waitYMData						; spin if BUSY rose; short pad if it never does
 	move.b	#$2A,(a0)					; 12(2/1)
 	MPCM_startZ80
 	rts
@@ -2541,9 +2541,9 @@ WriteFMII:
 	lea	(SMPS_ym2612_a0).l,a0			; 12(3/0)
 	SMPS_waitYM
 	move.b	d0,SMPS_ym2612_a1-SMPS_ym2612_a0(a0)	; 12(2/1)
-	SMPS_settleYMAddress					; retail gap: 3 NOPs, then one busy check
+	SMPS_settleYMAddress					; 8 NOPs at 175%; skipped if BUSY never rises
 	move.b	d1,SMPS_ym2612_d1-SMPS_ym2612_a0(a0)	; 12(2/1)
-	SMPS_waitYMData						; if BUSY rose, spin until it clears
+	SMPS_waitYMData						; spin if BUSY rose; short pad if it never does
 	move.b	#$2A,(a0)					; 12(2/1)
 	MPCM_startZ80
 	rts
