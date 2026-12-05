@@ -176,6 +176,9 @@ SMPS_startZ80_safe macro
 ; visible and then SMPS_waitYM spins until it clears, which is when the
 ; $2A DAC address may be written. If a core never raises BUSY, the rise
 ; poll stops and a fixed hold still covers those 83 clocks at 500%.
+; SMPS_waitYM itself does not time out: BUSY clears on its own only while
+; the Z80 is stopped. MPCM_stopZ80 masks interrupts for that whole window
+; so a water H-int cannot restart the Z80 and leave bit 7 stuck.
 ; SMPS_delayYM stays the 12-cycle pad used when stopping the Z80.
 ; ---------------------------------------------------------------------------
 

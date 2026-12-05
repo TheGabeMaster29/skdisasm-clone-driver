@@ -249,9 +249,17 @@ MPCM_setPitch:	macro PITCHOP
 
 ; ------------------------------------------------------------------------------
 ; Macro to stop Z80 and take over its bus
+;
+; SMPS_UpdateSoundDriver leaves interrupts enabled. A water H-int (Angel
+; Island uses HInt3/HInt4) calls startZ802, which clears the bus request.
+; The grant loop below does not ask again, so if that H-int lands here the
+; 68k spins forever. The same release restarts the Z80 under SMPS_waitYM:
+; the status port then reads with bit 7 set and that spin never ends.
+; Interrupts stay masked until the matching MPCM_startZ80 releases the bus.
 ; ------------------------------------------------------------------------------
 
 MPCM_stopZ80:	macro OPBUSREQ
+	disableIntsSave
 	if ARGCOUNT==1
 		move.w	#$100, OPBUSREQ
 		.wait:
@@ -275,6 +283,7 @@ MPCM_startZ80:	macro OPBUSREQ
 	else
 		move.w	#0, (MPCM_Z80_BUSREQ).l
 	endif
+	enableIntsSave
 	endm
 
 ; ------------------------------------------------------------------------------
