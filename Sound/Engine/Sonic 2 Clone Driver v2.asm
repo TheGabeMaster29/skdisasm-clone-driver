@@ -371,14 +371,18 @@ FMSetFreq:
 	subi.b	#$80,d5				; Make it a zero-based index
 	beq.w	FMSetRest
 	add.b	SMPS_Track.Transpose(a5),d5	; Add track transposition
+	; Retail keeps the full unsigned byte. The old 7-bit mask folded low
+	; notes into the top of a 96-entry table, so the same modulation delta
+	; climbed a smaller f-number and the Hydrocity fans rose further than
+	; the Z80. Index 0 is the slot below C; the table is built so index 1
+	; is the Z80's C.
+	andi.w	#$FF,d5
     if SMPS_Asserts
-	; Crash upon encountering out-of-bound notes
-	cmpi.b	#12*8,d5
+	cmpi.w	#256,d5
 	blo.s	.legal
 	illegal
 .legal:
     endif
-	andi.w	#$7F,d5				; Clear high byte and sign bit
 	add.w	d5,d5
 	move.w	FMFrequencies(pc,d5.w),SMPS_Track.Freq(a5)
 	rts
@@ -386,18 +390,34 @@ FMSetFreq:
 
 ; ===========================================================================
 ; ---------------------------------------------------------------------------
-; FM Note Values: b-0 to a#8
+; FM note values for every unsigned transposed index. Built from the Z80's
+; one-octave series (C at index 1). Block bits are OR'd the way zGetNextNote
+; does, including the wrap past octave 7.
 ; ---------------------------------------------------------------------------
 ; word_72790: FM_Notes:
 FMFrequencies:
-	dc.w $025E,$0284,$02AB,$02D3,$02FE,$032D,$035C,$038F,$03C5,$03FF,$043C,$047C
-	dc.w $0A5E,$0A84,$0AAB,$0AD3,$0AFE,$0B2D,$0B5C,$0B8F,$0BC5,$0BFF,$0C3C,$0C7C
-	dc.w $125E,$1284,$12AB,$12D3,$12FE,$132D,$135C,$138F,$13C5,$13FF,$143C,$147C
-	dc.w $1A5E,$1A84,$1AAB,$1AD3,$1AFE,$1B2D,$1B5C,$1B8F,$1BC5,$1BFF,$1C3C,$1C7C
-	dc.w $225E,$2284,$22AB,$22D3,$22FE,$232D,$235C,$238F,$23C5,$23FF,$243C,$247C
-	dc.w $2A5E,$2A84,$2AAB,$2AD3,$2AFE,$2B2D,$2B5C,$2B8F,$2BC5,$2BFF,$2C3C,$2C7C
-	dc.w $325E,$3284,$32AB,$32D3,$32FE,$332D,$335C,$338F,$33C5,$33FF,$343C,$347C
-	dc.w $3A5E,$3A84,$3AAB,$3AD3,$3AFE,$3B2D,$3B5C,$3B8F,$3BC5,$3BFF,$3C3C,$3C7C
+	dc.w $AAFE,$0284,$02AB,$02D3,$02FE,$032D,$035C,$038F,$03C5,$03FF,$043C,$047C
+	dc.w $04C0,$0A84,$0AAB,$0AD3,$0AFE,$0B2D,$0B5C,$0B8F,$0BC5,$0BFF,$0C3C,$0C7C
+	dc.w $0CC0,$1284,$12AB,$12D3,$12FE,$132D,$135C,$138F,$13C5,$13FF,$143C,$147C
+	dc.w $14C0,$1A84,$1AAB,$1AD3,$1AFE,$1B2D,$1B5C,$1B8F,$1BC5,$1BFF,$1C3C,$1C7C
+	dc.w $1CC0,$2284,$22AB,$22D3,$22FE,$232D,$235C,$238F,$23C5,$23FF,$243C,$247C
+	dc.w $24C0,$2A84,$2AAB,$2AD3,$2AFE,$2B2D,$2B5C,$2B8F,$2BC5,$2BFF,$2C3C,$2C7C
+	dc.w $2CC0,$3284,$32AB,$32D3,$32FE,$332D,$335C,$338F,$33C5,$33FF,$343C,$347C
+	dc.w $34C0,$3A84,$3AAB,$3AD3,$3AFE,$3B2D,$3B5C,$3B8F,$3BC5,$3BFF,$3C3C,$3C7C
+	dc.w $3CC0,$4284,$42AB,$42D3,$42FE,$432D,$435C,$438F,$43C5,$43FF,$443C,$447C
+	dc.w $44C0,$4A84,$4AAB,$4AD3,$4AFE,$4B2D,$4B5C,$4B8F,$4BC5,$4BFF,$4C3C,$4C7C
+	dc.w $4CC0,$5284,$52AB,$52D3,$52FE,$532D,$535C,$538F,$53C5,$53FF,$543C,$547C
+	dc.w $54C0,$5A84,$5AAB,$5AD3,$5AFE,$5B2D,$5B5C,$5B8F,$5BC5,$5BFF,$5C3C,$5C7C
+	dc.w $5CC0,$6284,$62AB,$62D3,$62FE,$632D,$635C,$638F,$63C5,$63FF,$643C,$647C
+	dc.w $64C0,$6A84,$6AAB,$6AD3,$6AFE,$6B2D,$6B5C,$6B8F,$6BC5,$6BFF,$6C3C,$6C7C
+	dc.w $6CC0,$7284,$72AB,$72D3,$72FE,$732D,$735C,$738F,$73C5,$73FF,$743C,$747C
+	dc.w $74C0,$7A84,$7AAB,$7AD3,$7AFE,$7B2D,$7B5C,$7B8F,$7BC5,$7BFF,$7C3C,$7C7C
+	dc.w $7CC0,$8284,$82AB,$82D3,$82FE,$832D,$835C,$838F,$83C5,$83FF,$843C,$847C
+	dc.w $84C0,$8A84,$8AAB,$8AD3,$8AFE,$8B2D,$8B5C,$8B8F,$8BC5,$8BFF,$8C3C,$8C7C
+	dc.w $8CC0,$9284,$92AB,$92D3,$92FE,$932D,$935C,$938F,$93C5,$93FF,$943C,$947C
+	dc.w $94C0,$9A84,$9AAB,$9AD3,$9AFE,$9B2D,$9B5C,$9B8F,$9BC5,$9BFF,$9C3C,$9C7C
+	dc.w $9CC0,$A284,$A2AB,$A2D3,$A2FE,$A32D,$A35C,$A38F,$A3C5,$A3FF,$A43C,$A47C
+	dc.w $A4C0,$AA84,$AAAB,$AAD3
 
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
@@ -1139,6 +1159,13 @@ Sound_PlayBGM:
 	bclr	#f_1up_playing,SMPS_RAM.variables.bitfield2(a6)
 ; loc_7202C:
 .bgm_loadMusic:
+    if SMPS_EnableContSFX
+	; InitMusicPlayback clears the continuous SFX id and channel count.
+	; The continuation latch lives outside that block. Leaving it set makes
+	; a looping effect treat the cleared count as 255 and keep going, and a
+	; later request for the same id (Hydrocity fans) is ignored.
+	bclr	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)
+    endif
 	clr.w	SMPS_RAM.variables.v_tempo_speedup(a6)	; New song plays at its own tempo
 	; Reset Mega PCM's pan shadow to centre. Track RAM is already set to $C0
 	; below, but Mega PCM keeps a separate pan so it can restore music after
@@ -1474,16 +1501,25 @@ Sound_PlaySFX:
 
     if SMPS_EnableContSFX
 	cmpi.w	#SMPS_First_ContSFX,d7		; Is this a continuous SFX?
-	blo.s	.sfx_notcont			; If not, branch
+	bhs.s	.cont_check			; If so, branch
+	bra.w	.sfx_notcont
+.cont_check:
 	cmp.w	SMPS_RAM.variables.v_current_contsfx(a6),d7	; Is this the same continuous sound that was playing?
-	bne.s	.sfx_notsame					; If not, branch
-	bset	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)	; Set flag for continuous playback mode
-	subi.w	#SndID__First,d7
-	add.w	d7,d7						; Convert sfx ID into index
-	add.w	d7,d7
+	beq.s	.cont_same
+	bra.w	.sfx_notsame
+.cont_same:
+	; zPlaySound_CheckRing does not restart a continuous SFX that is already
+	; the current one. Hydrocity re-queues the fan every 16 frames; restarting
+	; here replays smpsModSet and the opening note, so the pitch rises again
+	; instead of staying on the steady loop.
+	bset	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)
+	move.w	d7,d0
+	subi.w	#SndID__First,d0
+	add.w	d0,d0
+	add.w	d0,d0
 	lea	(SoundIndex).l,a0
-	movea.l	(a0,d7.w),a0
-	move.b	3(a0),SMPS_RAM.variables.v_contsfx_channels(a6)	; Save number of channels in SFX
+	movea.l	(a0,d0.w),a0
+	move.b	3(a0),SMPS_RAM.variables.v_contsfx_channels(a6)
 	rts
 
 .sfx_notsame:
@@ -1528,6 +1564,11 @@ Sound_PlaySFX:
 	moveq	#0,d7
 
 	move.b	(a1)+,d7	; Number of tracks (FM + PSG)
+    if SMPS_EnableContSFX
+	; zPlaySound stores this on every start, not only when the same
+	; continuous SFX is requested again. A later loop flag decrements it.
+	move.b	d7,SMPS_RAM.variables.v_contsfx_channels(a6)
+    endif
 	subq.b	#1,d7
 	moveq	#SMPS_Track.len,d6
 ; loc_72228:
@@ -1605,6 +1646,22 @@ Sound_PlaySFX:
 	; attack would open on the music envelope still held by FM5.
 	move.b	#2,SMPS_Track.DurationTimeout(a5)
 	bsr.w	ReleaseFMForSFX
+	; zSFXTrackInitLoop calls zFM3NormalMode when the channel id is FM3.
+	; ReleaseFMForSFX already cleared SSG-EG and keyed off. A fan left in
+	; special mode writes one operator and leaves the other three at the
+	; music chord, so the pitch chases those registers. d1 is the voice
+	; pointer for every channel of this SFX.
+	move.l	d1,-(sp)
+	cmpi.b	#2,SMPS_Track.VoiceControl(a5)	; FM3? (d4 is not preserved)
+	bne.s	.sfx_fm3_ready
+	moveq	#$27,d0				; Timers, FM3 mode
+	moveq	#0,d1				; Normal mode
+	bsr.w	WriteFMI
+.sfx_fm3_ready:
+	move.w	#$B4,d0				; AMS/FMS/pan
+	move.b	#$C0,d1				; Centre, no LFO
+	bsr.w	WriteFMIorII
+	move.l	(sp)+,d1
 ; loc_722A8:
 .sfxpsginitdone:
 	dbf	d7,.sfx_loadloop
@@ -1769,6 +1826,10 @@ Sound_PlaySpecial:
 ; Snd_FadeOut1: Snd_FadeOutSFX: FadeOutSFX:
 StopSFX:
 	clr.b	SMPS_RAM.variables.v_sndprio(a6)	; Clear priority
+    if SMPS_EnableContSFX
+	clr.w	SMPS_RAM.variables.v_current_contsfx(a6)
+	bclr	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)
+    endif
 	lea	SMPS_RAM.v_sfx_track_ram(a6),a5
 	moveq	#SMPS_SFX_TRACK_COUNT-1,d6		; 3 FM + 3 PSG (SFX)	; Clownacy | Now uses d6 instead of d7 so it doesn't conflict with Sound_PlayBGM
 ; loc_723EA:
@@ -3717,10 +3778,17 @@ cfLoopContinuousSFX:
 	rts
 
 .continuousmode:
+	tst.b	SMPS_RAM.variables.v_contsfx_channels(a6)
+	beq.s	.cont_expired					; Count was never stored: do not wrap to 255
 	subq.b	#1,SMPS_RAM.variables.v_contsfx_channels(a6)	; Mark one channel as processed
 	bne.w	cfJumpTo					; If that wasn't the last channel, branch
 	bclr	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)	; If it was, clear flag for continuous playback mode...
 	bra.w	cfJumpTo					; ...and then branch
+.cont_expired:
+	bclr	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)
+	clr.w	SMPS_RAM.variables.v_current_contsfx(a6)
+	addq.w	#2,a4
+	rts
     else
 	addq.w	#2,a4			; Skip parameters
 	rts
