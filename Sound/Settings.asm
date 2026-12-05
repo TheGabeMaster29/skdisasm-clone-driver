@@ -61,7 +61,7 @@ SMPS_DelayFirstFrame		= 1
 ;	| counter starts at 0 and the check runs after the notes, so the first
 ;	| note starts immediately.
 ;
-SMPS_EnableFM6			= 1
+SMPS_EnableFM6			= 0
 ;	| If 1, a song may play the FM6 channel, which takes the YM2612 channel
 ;	| away from DAC. If 0, FM6 is not used, matching Sonic 3's original
 ;	| driver: a header that lists an FM6 track is skipped and DAC stays on.
