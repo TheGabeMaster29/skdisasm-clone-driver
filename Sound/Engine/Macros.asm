@@ -161,30 +161,41 @@ SMPS_startZ80_safe macro
 ; One YM internal cycle is 6 CPU cycles at a stock ~7.67 MHz 68000.
 ; Nuked OPN2 has a single write latch. The address byte and the data
 ; byte have to be written on different internal cycles, or the data
-; byte replaces the address and the operator/channel register is never
-; updated. The data move alone is about 12 CPU cycles. That is 8 stock
-; cycles at 150% (still two internal cycles) and about 7 at 175%, which
-; is Genesis Plus GX's next step, so the pair collapses. Higher steps
-; are worse. The YM3438 notes also ask for 17 YM-input clocks after an
-; address write. SMPS_settleYMAddress is long enough that those 17
-; clocks still fit at 500%, the top of that overclock list.
+; byte replaces the address and the operator or channel register is
+; never updated. The data move alone is about 12 CPU cycles: still two
+; internal cycles at 150%, and about one at 175%, which is Genesis Plus
+; GX's next step. SMPS_settleYMAddress is 12 NOPs (48 CPU cycles). That
+; is still 17 YM-input clocks through 275% (48/2.75), and still more
+; than one internal cycle at 500% (48/5 = 9.6 clocks, and a cycle is 6).
+; The previous settle loop was about 150 cycles so those 17 clocks would
+; also fit at 500%. Stock speed, which is what Kega Fusion runs, paid
+; that on every WriteFMI / WriteFMII.
 ;
 ; A data write then leaves BUSY clear for 2 YM cycles and sets it for
-; 32 (192 stock CPU cycles). That high period covers the commit window:
+; 32 (192 stock CPU cycles). That high period is the commit window:
 ; 83 YM-input clocks for an operator or global byte, 47 for a channel
-; byte (frequency, algorithm, pan). SMPS_waitYMData waits until BUSY is
-; visible and then SMPS_waitYM spins until it clears, which is when the
-; $2A DAC address may be written. If a core never raises BUSY, the rise
-; poll stops and a fixed hold still covers those 83 clocks at 500%.
+; byte (frequency, algorithm, pan). SMPS_waitYMData polls until BUSY is
+; visible and then SMPS_waitYM spins until it clears. That clear wait
+; is when the $2A DAC address may be written, and it stays. Nuked, and
+; GPGX's discrete and ASIC models, raise BUSY, so they take this path.
+; Five reads put the last sample about 70 CPU cycles after the data
+; write, which is after the 2-cycle low gap even at 500%.
+;
+; A core that never raises BUSY (Kega Fusion; GPGX's enhanced MAME
+; model) used to exhaust a 32-read poll and then burn a 40-iteration
+; hold, about 560 cycles, sized for the 83-clock window at 500%. With
+; the long settle, a busy music frame ran past the next VBlank. The
+; driver is called at the end of VBlank with interrupts on, and the
+; running flag then skips that tick, so the song lags. The miss path
+; is now five reads plus a 4-iteration pad, about 180 CPU cycles: the
+; 83-clock window at 175% (83*1.75 = 145), not at 500%.
 ; SMPS_waitYM itself does not time out: BUSY clears on its own only while
 ; the Z80 is stopped. MPCM_stopZ80 masks interrupts for that whole window
 ; so a water H-int cannot restart the Z80 and leave bit 7 stuck.
 ; SMPS_delayYM stays the 12-cycle pad used when stopping the Z80.
 ; ---------------------------------------------------------------------------
 
-SMPS_YM_BUSY_RISE_TRIES = 32
-SMPS_YM_ADDR_SETTLE = 8
-SMPS_YM_WRITE_HOLD = 40
+SMPS_YM_WRITE_HOLD = 4
 
 SMPS_delayYM macro
 	nop		; 4(1/0)
@@ -197,27 +208,42 @@ SMPS_waitYM macro
 	bmi.s	.loop	; 10(2/0) | 8(1/0)
     endm
 
+; 12 NOPs = 48(12/0). Does not touch d2.
 SMPS_settleYMAddress macro
-	move.l	d2,-(sp)
-	moveq	#SMPS_YM_ADDR_SETTLE-1,d2
-.adr:	nop
-	dbf	d2,.adr
-	move.l	(sp)+,d2
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
     endm
 
+; Busy flag rose: spin until it clears (Nuked / discrete / ASIC).
+; Never rose: ~80 cycles of reads plus a 4-trip nop/dbf (~100) = ~180.
 SMPS_waitYMData macro
-	move.l	d2,-(sp)
-	moveq	#SMPS_YM_BUSY_RISE_TRIES-1,d2
-.rise:	tst.b	(a0)
+	tst.b	(a0)
 	bmi.s	.seen
-	dbf	d2,.rise
-	move.w	#SMPS_YM_WRITE_HOLD-1,d2	; BUSY never rose: hold the commit window anyway
+	tst.b	(a0)
+	bmi.s	.seen
+	tst.b	(a0)
+	bmi.s	.seen
+	tst.b	(a0)
+	bmi.s	.seen
+	tst.b	(a0)
+	bmi.s	.seen
+	move.l	d2,-(sp)
+	moveq	#SMPS_YM_WRITE_HOLD-1,d2
 .hold:	nop
 	dbf	d2,.hold
 	move.l	(sp)+,d2
 	bra.s	.out
-.seen:	move.l	(sp)+,d2
-	SMPS_waitYM				; spin until BUSY clears
+.seen:	SMPS_waitYM				; spin until BUSY clears
 .out:
     endm
 
