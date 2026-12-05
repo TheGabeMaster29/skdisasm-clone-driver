@@ -283,6 +283,13 @@ FMUpdateTrack:
 	bne.s	.locret
 	bsr.w	DoModulation
 	bsr.w	FMPrepareNote	; 'bsr' is necessary in case this function alters the stack pointer
+    if SMPS_Z80NoAttack
+	; SMPS Z80 does not key on for smpsNoAttack. The pitch is updated above,
+	; so a note that is already sounding glides, but a channel that was silent
+	; (drowning FM3, or a held note released by an SFX) stays silent.
+	btst	#4,SMPS_Track.PlaybackControl(a5)
+	bne.s	.locret
+    endif
 	bra.w	FMNoteOn
 ; ===========================================================================
 ; loc_71CE0:

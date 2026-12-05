@@ -39,6 +39,13 @@ strip_padding = 1|Sonic3_Complete
 FixBugs = 1
 ; If 1, fixes multiple bugs within the game
 
+AlwaysEnableCheats = 1
+; If 1, the level-select and debug cheats are on from the title screen.
+; The retail title code that would enter them is still dummied out (it returns
+; immediately). With this set, the title menu has a third option: highlight it
+; and press Start to open the level select. Hold A and press Start to open it
+; from either menu choice. Debug mode is available in a level (press B).
+
 ;Size_of_Snd_driver_guess = $E00
 ;Size_of_Snd_driver2_guess = $690
 ; Approximate size of compressed sound driver. Change when appropriate
@@ -5386,11 +5393,12 @@ Title_Screen:
 		move.w	#(6*60)-1,(Demo_timer).w		; Wait on title screen for six seconds
 		clr.w	(DMA_queue).w
 		move.l	#DMA_queue,(DMA_queue_slot).w	; Clear DMA queue
-	if 0
+	if AlwaysEnableCheats
 		; Sonic 2 Beta 4 reveals that these were the original instructions.
 		; The original source code may have been able to produce debug builds with this enabled.
 		move.w	#$101,(Level_select_flag).w
 		move.w	#$101,(Debug_mode_flag).w
+		move.w	#$101,(Debug_cheat_flag).w
 	else
 		nop
 		nop
@@ -10003,11 +10011,12 @@ loc_7BE4:
 		clr.b	(Last_star_post_hit).w
 		clr.b	(Special_bonus_entry_flag).w
 		clr.b	(Blue_spheres_stage_flag).w
-	if 0
+	if AlwaysEnableCheats
 		; Sonic 2 Beta 4 reveals that these were the original instructions.
 		; The original source code may have been able to produce debug builds with this enabled.
 		move.w	#$101,(Level_select_flag).w
 		move.w	#$101,(Debug_mode_flag).w
+		move.w	#$101,(Debug_cheat_flag).w
 	else
 		nop
 		nop

@@ -46,6 +46,13 @@ SMPS_Asserts			= 0
 ;
 SMPS_SoundTest			= 0
 ;	| If 1, some some extra logic for my 'sound test' homebrew is enabled.
+;
+SMPS_Z80NoAttack		= 1
+;	| If 1, smpsNoAttack matches SMPS Z80 (Sonic 3 / S&K): the flag keeps the
+;	| channel from keying on. A tie after silence stays silent, which is why
+;	| the drowning theme's FM3 plays almost nothing, and why an FM note held
+;	| with smpsNoAttack does not restart after an SFX releases the channel.
+;	| If 0, smpsNoAttack matches SMPS 68k (Sonic 1 / 2) and keys the note on.
 
 SMPS_S1DACSamples		= 0
 SMPS_S2DACSamples		= 0
