@@ -396,7 +396,11 @@ SoundA6:	include "Sound/SFX/99.asm"
 	even
 SoundA7:	include "Sound/SFX/9A.asm"
 	even
+	if SonicDriverVer==3
+SoundA8:	include "Sound/SFX/9B (Sonic 3).asm"
+	else
 SoundA8:	include "Sound/SFX/9B (Sonic & Knuckles).asm"
+	endif
 	even
 SoundA9:	include "Sound/SFX/9C.asm"
 	even
@@ -432,7 +436,11 @@ SoundB8:	include "Sound/SFX/AB.asm"
 	even
 SoundB9:	include "Sound/SFX/AC.asm"
 	even
+	if SonicDriverVer==3
+SoundBA:	include "Sound/SFX/AD (Sonic 3).asm"
+	else
 SoundBA:	include "Sound/SFX/AD (Sonic & Knuckles).asm"
+	endif
 	even
 SoundBB:	include "Sound/SFX/AE.asm"
 	even
