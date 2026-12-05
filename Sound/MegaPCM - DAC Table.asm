@@ -1,6 +1,9 @@
 ; ---------------------------------------------------------------
 ; DAC Samples Table
 ; ---------------------------------------------------------------
+; Each label's .id is a sample name in "SMPS2ASM - DAC Sample Equates.asm".
+; Songs pick one of those names in Sound/DAC_Remap.asm. The ID that
+; file produces is what this table, and Mega PCM, play.
 
 MegaPCM_DAC_Table:
 	if SMPS_S1DACSamples||SMPS_S2DACSamples

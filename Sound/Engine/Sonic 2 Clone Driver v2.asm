@@ -246,6 +246,7 @@ DACUpdateSample:
 	bset	#6,SMPS_RAM.v_music_fm6_track.PlaybackControl(a6)	; Mark FM6 track as overridden
 .notoverriden:
 
+	; SavedDAC is the Mega PCM sample ID chosen for this drum in Sound/DAC_Remap.asm.
 	MPCM_play d2
 
     if SMPS_SoundTest
@@ -3651,6 +3652,7 @@ cfSilenceStopTrack:
 ; Has one parameter, the index (1-based) of the DAC sample to play. (TODO - Wait, these are meant to be 1-based?)
 ;
 cfPlayDACSample:
+	; Parameter is the Mega PCM sample ID chosen in Sound/DAC_Remap.asm.
 	MPCM_play (a4)+
 	rts
 ; ===========================================================================
