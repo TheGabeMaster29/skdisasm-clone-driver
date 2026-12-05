@@ -1619,13 +1619,18 @@ Sound_PlaySFX:
 	bmi.s	.sfxpsginitdone			; Branch if yes
 	move.b	#$C0,SMPS_Track.AMSFMSPan(a5)	; AMS/FMS/Panning
 	move.l	d1,SMPS_Track.VoicePtr(a5)	; Voice pointer
-	; Sonic 3 accepts the sound, keys the old note off, and does not play
-	; the new note until the next tick. The initial timeout is 1 there
-	; because that tick has already run. Here the queue is handled first,
-	; so this same call would otherwise start the note immediately and the
-	; attack would open on the music envelope still held by FM5.
+	; Blue Sphere replaces a note that is already sounding on FM5. Sonic 3
+	; keys that channel off and waits a tick, so the chirp attacks from
+	; silence. Doing that for every FM effect holds off the attack. Ring
+	; drop and the bumper are short hits (the first notes are 2 and 3
+	; ticks), and they need to strike on this tick.
+	move.l	a3,d0
+	andi.l	#$FFFFFF,d0			; Drop the priority byte in the pointer
+	cmp.l	#Sound72,d0			; sfx_BlueSphere
+	bne.s	.sfx_not_bluesphere
 	move.b	#2,SMPS_Track.DurationTimeout(a5)
 	bsr.w	ReleaseFMForSFX
+.sfx_not_bluesphere:
 	; zSFXTrackInitLoop calls zFM3NormalMode when the channel id is FM3.
 	; ReleaseFMForSFX already cleared SSG-EG and keyed off. A fan left in
 	; special mode writes one operator and leaves the other three at the
@@ -2030,10 +2035,9 @@ DoFadeOut:
 
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
-; Key off the FM channel an SFX is about to take, and clear SSG-EG.
-; Sonic 3 does both when the sound is accepted (zKeyOffIfActive,
-; zFMClearSSGEGOps). A stuck SSG-EG makes this voice buzz, and keying the
-; new note on before the old one has released makes the attack punchier.
+; Key off the FM channel the Blue Sphere chirp is about to take, and clear
+; SSG-EG. Sonic 3 does both when that sound is accepted. Other FM effects
+; keep the immediate attack.
 ; d1 is the sound's voice pointer. Sound_PlaySFX reuses it for every
 ; channel, so a chord such as sfx_Perfect ($75: FM3, then FM4, then FM5)
 ; would otherwise load only the first channel's instrument. The SSG-EG
