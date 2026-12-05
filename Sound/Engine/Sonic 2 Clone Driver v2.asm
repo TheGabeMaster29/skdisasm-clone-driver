@@ -1140,6 +1140,13 @@ Sound_PlayBGM:
 	bclr	#f_1up_playing,SMPS_RAM.variables.bitfield2(a6)
 ; loc_7202C:
 .bgm_loadMusic:
+    if SMPS_EnableContSFX
+	; InitMusicPlayback clears the continuous SFX id and channel count.
+	; The continuation latch lives outside that block. Leaving it set makes
+	; a looping effect treat the cleared count as 255 and keep going, and a
+	; later request for the same id (Hydrocity fans) is ignored.
+	bclr	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)
+    endif
 	clr.w	SMPS_RAM.variables.v_tempo_speedup(a6)	; New song plays at its own tempo
 	; Reset Mega PCM's pan shadow to centre. Track RAM is already set to $C0
 	; below, but Mega PCM keeps a separate pan so it can restore music after
@@ -1475,16 +1482,25 @@ Sound_PlaySFX:
 
     if SMPS_EnableContSFX
 	cmpi.w	#SMPS_First_ContSFX,d7		; Is this a continuous SFX?
-	blo.s	.sfx_notcont			; If not, branch
+	bhs.s	.cont_check			; If so, branch
+	bra.w	.sfx_notcont
+.cont_check:
 	cmp.w	SMPS_RAM.variables.v_current_contsfx(a6),d7	; Is this the same continuous sound that was playing?
-	bne.s	.sfx_notsame					; If not, branch
-	bset	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)	; Set flag for continuous playback mode
-	subi.w	#SndID__First,d7
-	add.w	d7,d7						; Convert sfx ID into index
-	add.w	d7,d7
+	beq.s	.cont_same
+	bra.w	.sfx_notsame
+.cont_same:
+	; zPlaySound_CheckRing does not restart a continuous SFX that is already
+	; the current one. Hydrocity re-queues the fan every 16 frames; restarting
+	; here replays smpsModSet and the opening note, so the pitch rises again
+	; instead of staying on the steady loop.
+	bset	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)
+	move.w	d7,d0
+	subi.w	#SndID__First,d0
+	add.w	d0,d0
+	add.w	d0,d0
 	lea	(SoundIndex).l,a0
-	movea.l	(a0,d7.w),a0
-	move.b	3(a0),SMPS_RAM.variables.v_contsfx_channels(a6)	; Save number of channels in SFX
+	movea.l	(a0,d0.w),a0
+	move.b	3(a0),SMPS_RAM.variables.v_contsfx_channels(a6)
 	rts
 
 .sfx_notsame:
@@ -1529,6 +1545,11 @@ Sound_PlaySFX:
 	moveq	#0,d7
 
 	move.b	(a1)+,d7	; Number of tracks (FM + PSG)
+    if SMPS_EnableContSFX
+	; zPlaySound stores this on every start, not only when the same
+	; continuous SFX is requested again. A later loop flag decrements it.
+	move.b	d7,SMPS_RAM.variables.v_contsfx_channels(a6)
+    endif
 	subq.b	#1,d7
 	moveq	#SMPS_Track.len,d6
 ; loc_72228:
@@ -1599,13 +1620,49 @@ Sound_PlaySFX:
 	bmi.s	.sfxpsginitdone			; Branch if yes
 	move.b	#$C0,SMPS_Track.AMSFMSPan(a5)	; AMS/FMS/Panning
 	move.l	d1,SMPS_Track.VoicePtr(a5)	; Voice pointer
-	; Sonic 3 accepts the sound, keys the old note off, and does not play
-	; the new note until the next tick. The initial timeout is 1 there
-	; because that tick has already run. Here the queue is handled first,
-	; so this same call would otherwise start the note immediately and the
-	; attack would open on the music envelope still held by FM5.
+	; Only the Blue Sphere chirp waits a tick. It replaces a note already
+	; sounding on FM5, and Sonic 3 lets that note release before the chirp
+	; attacks. Every other FM effect still strikes on this tick. The short
+	; hits need that: ring drop opens on a 2-tick note and the bumper's low
+	; hit is 3 ticks, and holding those off cuts the attack.
+	; Those other effects still have to cut the note they replace. cfSetVoice
+	; only forces D1L/RR, so a held voice change (the giant ring) can keep
+	; its operators keyed. This effect's first setvoice runs later in this
+	; same update, while that old note is still keyed on: Data Select's FM5,
+	; a fire or bubble shield restarted in the sound test, or the bubble
+	; shield a spindash rev cuts off. Writing the new instrument onto that
+	; live note is the click. Mute and key off now; the new note still
+	; attacks before the update returns.
+	move.l	a3,d0
+	andi.l	#$FFFFFF,d0			; Drop the priority byte in the pointer
+	cmp.l	#Sound72,d0			; sfx_BlueSphere
+	bne.s	.sfx_cut_channel
 	move.b	#2,SMPS_Track.DurationTimeout(a5)
 	bsr.w	ReleaseFMForSFX
+	bra.s	.sfx_channel_ready
+.sfx_cut_channel:
+	; d1 is the voice pointer for every channel of this SFX.
+	move.l	d1,-(sp)
+	bsr.w	FMSilenceChannel		; TL mute, max release, key off
+	bsr.w	ReleaseFMForSFX			; SSG-EG off (key off again is harmless)
+	move.l	(sp)+,d1
+.sfx_channel_ready:
+	; zSFXTrackInitLoop calls zFM3NormalMode when the channel id is FM3.
+	; The channel is keyed off and SSG-EG is clear. A fan left in special
+	; mode writes one operator and leaves the other three at the music
+	; chord, so the pitch chases those registers. d1 is the voice pointer
+	; for every channel of this SFX.
+	move.l	d1,-(sp)
+	cmpi.b	#2,SMPS_Track.VoiceControl(a5)	; FM3? (d4 is not preserved)
+	bne.s	.sfx_fm3_ready
+	moveq	#$27,d0				; Timers, FM3 mode
+	moveq	#0,d1				; Normal mode
+	bsr.w	WriteFMI
+.sfx_fm3_ready:
+	move.w	#$B4,d0				; AMS/FMS/pan
+	move.b	#$C0,d1				; Centre, no LFO
+	bsr.w	WriteFMIorII
+	move.l	(sp)+,d1
 ; loc_722A8:
 .sfxpsginitdone:
 	dbf	d7,.sfx_loadloop
@@ -1770,6 +1827,10 @@ Sound_PlaySpecial:
 ; Snd_FadeOut1: Snd_FadeOutSFX: FadeOutSFX:
 StopSFX:
 	clr.b	SMPS_RAM.variables.v_sndprio(a6)	; Clear priority
+    if SMPS_EnableContSFX
+	clr.w	SMPS_RAM.variables.v_current_contsfx(a6)
+	bclr	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)
+    endif
 	lea	SMPS_RAM.v_sfx_track_ram(a6),a5
 	moveq	#SMPS_SFX_TRACK_COUNT-1,d6		; 3 FM + 3 PSG (SFX)	; Clownacy | Now uses d6 instead of d7 so it doesn't conflict with Sound_PlayBGM
 ; loc_723EA:
@@ -1990,10 +2051,11 @@ DoFadeOut:
 
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
-; Key off the FM channel an SFX is about to take, and clear SSG-EG.
-; Sonic 3 does both when the sound is accepted (zKeyOffIfActive,
-; zFMClearSSGEGOps). A stuck SSG-EG makes this voice buzz, and keying the
-; new note on before the old one has released makes the attack punchier.
+; Key off this FM channel and clear SSG-EG. The Blue Sphere chirp does
+; this alone, then waits a tick so the old note can release. Every other
+; FM effect mutes with FMSilenceChannel first, then calls this so SSG-EG
+; cannot keep buzzing under the new instrument. The new note still attacks
+; on this tick.
 ; d1 is the sound's voice pointer. Sound_PlaySFX reuses it for every
 ; channel, so a chord such as sfx_Perfect ($75: FM3, then FM4, then FM5)
 ; would otherwise load only the first channel's instrument. The SSG-EG
@@ -2477,9 +2539,9 @@ WriteFMI:
 	lea	(SMPS_ym2612_a0).l,a0			; 12(3/0)
 	SMPS_waitYM
 	move.b	d0,(a0)						; 8(1/1)
-	SMPS_settleYMAddress					; let the address latch before data
+	SMPS_settleYMAddress					; 8 NOPs at 175%; skipped if BUSY never rises
 	move.b	d1,SMPS_ym2612_d0-SMPS_ym2612_a0(a0)	; 12(2/1)
-	SMPS_waitYMData						; BUSY rose, then the commit window elapsed
+	SMPS_waitYMData						; spin if BUSY rose; short pad if it never does
 	move.b	#$2A,(a0)					; 12(2/1)
 	MPCM_startZ80
 	rts
@@ -2501,9 +2563,9 @@ WriteFMII:
 	lea	(SMPS_ym2612_a0).l,a0			; 12(3/0)
 	SMPS_waitYM
 	move.b	d0,SMPS_ym2612_a1-SMPS_ym2612_a0(a0)	; 12(2/1)
-	SMPS_settleYMAddress					; let the address latch before data
+	SMPS_settleYMAddress					; 8 NOPs at 175%; skipped if BUSY never rises
 	move.b	d1,SMPS_ym2612_d1-SMPS_ym2612_a0(a0)	; 12(2/1)
-	SMPS_waitYMData						; BUSY rose, then the commit window elapsed
+	SMPS_waitYMData						; spin if BUSY rose; short pad if it never does
 	move.b	#$2A,(a0)					; 12(2/1)
 	MPCM_startZ80
 	rts
@@ -3719,10 +3781,17 @@ cfLoopContinuousSFX:
 	rts
 
 .continuousmode:
+	tst.b	SMPS_RAM.variables.v_contsfx_channels(a6)
+	beq.s	.cont_expired					; Count was never stored: do not wrap to 255
 	subq.b	#1,SMPS_RAM.variables.v_contsfx_channels(a6)	; Mark one channel as processed
 	bne.w	cfJumpTo					; If that wasn't the last channel, branch
 	bclr	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)	; If it was, clear flag for continuous playback mode...
 	bra.w	cfJumpTo					; ...and then branch
+.cont_expired:
+	bclr	#f_continuous_sfx,SMPS_RAM.bitfield1(a6)
+	clr.w	SMPS_RAM.variables.v_current_contsfx(a6)
+	addq.w	#2,a4
+	rts
     else
 	addq.w	#2,a4			; Skip parameters
 	rts

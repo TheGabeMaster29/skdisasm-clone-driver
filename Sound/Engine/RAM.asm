@@ -81,6 +81,8 @@ SMPS_RAM_Variables STRUCT DOTS
 f_1up_playing:				= 0	; flag indicating 1-up song is playing
 f_speedup:					= 1	; flag indicating whether speed shoes tempo is on ($80) or off ($00)
 f_force_pal_tempo			= 2	; flag for if the current song must play at PAL speed on PAL consoles
+f_ym_no_busy				= 3	; YM status bit 7 never rises (Kega Fusion). Short writes.
+f_ym_has_busy				= 4	; YM status bit 7 does rise (Nuked, discrete, ASIC).
 
 	v_fadeout_counter:		ds.b 1
 	v_fadeout_delay:		ds.b 1
