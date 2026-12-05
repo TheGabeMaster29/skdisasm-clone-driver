@@ -1619,24 +1619,38 @@ Sound_PlaySFX:
 	bmi.s	.sfxpsginitdone			; Branch if yes
 	move.b	#$C0,SMPS_Track.AMSFMSPan(a5)	; AMS/FMS/Panning
 	move.l	d1,SMPS_Track.VoicePtr(a5)	; Voice pointer
-	; Only the Blue Sphere chirp waits. It replaces a note already sounding
-	; on FM5, and Sonic 3 lets that note release before the chirp attacks.
-	; Every other FM effect strikes on this tick. The short hits need that:
-	; ring drop opens on a 2-tick note and the bumper's low hit is 3 ticks,
-	; and the same is true of the other effects whose first note is only a
-	; few ticks. Holding those off cuts the attack.
+	; Only the Blue Sphere chirp waits a tick. It replaces a note already
+	; sounding on FM5, and Sonic 3 lets that note release before the chirp
+	; attacks. Every other FM effect still strikes on this tick. The short
+	; hits need that: ring drop opens on a 2-tick note and the bumper's low
+	; hit is 3 ticks, and holding those off cuts the attack.
+	; Those other effects still have to cut the note they replace. cfSetVoice
+	; only forces D1L/RR, so a held voice change (the giant ring) can keep
+	; its operators keyed. This effect's first setvoice runs later in this
+	; same update, while that old note is still keyed on: Data Select's FM5,
+	; a fire or bubble shield restarted in the sound test, or the bubble
+	; shield a spindash rev cuts off. Writing the new instrument onto that
+	; live note is the click. Mute and key off now; the new note still
+	; attacks before the update returns.
 	move.l	a3,d0
 	andi.l	#$FFFFFF,d0			; Drop the priority byte in the pointer
 	cmp.l	#Sound72,d0			; sfx_BlueSphere
-	bne.s	.sfx_not_bluesphere
+	bne.s	.sfx_cut_channel
 	move.b	#2,SMPS_Track.DurationTimeout(a5)
 	bsr.w	ReleaseFMForSFX
-.sfx_not_bluesphere:
+	bra.s	.sfx_channel_ready
+.sfx_cut_channel:
+	; d1 is the voice pointer for every channel of this SFX.
+	move.l	d1,-(sp)
+	bsr.w	FMSilenceChannel		; TL mute, max release, key off
+	bsr.w	ReleaseFMForSFX			; SSG-EG off (key off again is harmless)
+	move.l	(sp)+,d1
+.sfx_channel_ready:
 	; zSFXTrackInitLoop calls zFM3NormalMode when the channel id is FM3.
-	; ReleaseFMForSFX already cleared SSG-EG and keyed off. A fan left in
-	; special mode writes one operator and leaves the other three at the
-	; music chord, so the pitch chases those registers. d1 is the voice
-	; pointer for every channel of this SFX.
+	; The channel is keyed off and SSG-EG is clear. A fan left in special
+	; mode writes one operator and leaves the other three at the music
+	; chord, so the pitch chases those registers. d1 is the voice pointer
+	; for every channel of this SFX.
 	move.l	d1,-(sp)
 	cmpi.b	#2,SMPS_Track.VoiceControl(a5)	; FM3? (d4 is not preserved)
 	bne.s	.sfx_fm3_ready
@@ -2036,9 +2050,11 @@ DoFadeOut:
 
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
-; Key off the FM channel the Blue Sphere chirp is about to take, and clear
-; SSG-EG. Sonic 3 does both when that sound is accepted. Other FM effects
-; keep the immediate attack.
+; Key off this FM channel and clear SSG-EG. The Blue Sphere chirp does
+; this alone, then waits a tick so the old note can release. Every other
+; FM effect mutes with FMSilenceChannel first, then calls this so SSG-EG
+; cannot keep buzzing under the new instrument. The new note still attacks
+; on this tick.
 ; d1 is the sound's voice pointer. Sound_PlaySFX reuses it for every
 ; channel, so a chord such as sfx_Perfect ($75: FM3, then FM4, then FM5)
 ; would otherwise load only the first channel's instrument. The SSG-EG
