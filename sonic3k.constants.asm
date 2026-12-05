@@ -942,7 +942,7 @@ Level_select_repeat		ds.w 1			; delay counter for repeating the button press. Al
 Level_select_option		ds.w 1			; the current selected option in the level select
 Sound_test_sound		ds.w 1
 Title_screen_option		ds.b 1
-			ds.b 1				; unused
+DAC_DrumKit			ds.b 1			; level select drum kit (DACKit_S3K .. DACKit__Last). Cleared at boot, kept across levels
 _tempFF88		ds.w 1				; this is used in Sonic 3 Alone, but unused in Sonic & Knuckles and Sonic 3 Complete
 Competition_settings =		*			; both items and game type
 Competition_items		ds.b 1			; 0 = Enabled, FF = Disabled.

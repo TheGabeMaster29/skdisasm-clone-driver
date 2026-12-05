@@ -66,11 +66,20 @@ SMPS_EnableFM6			= 0
 ;	| away from DAC. If 0, FM6 is not used, matching Sonic 3's original
 ;	| driver: a header that lists an FM6 track is skipped and DAC stays on.
 
-SMPS_S1DACSamples		= 0
-SMPS_S2DACSamples		= 0
+; Level select drum-kit cycle. 0 is retail Sonic 3 / S&K.
+; Later kits need their sample banks below switched on.
+DACKit_S3K			= 0
+DACKit_S1			= 1
+DACKit_S2			= 2
+DACKit_S1P			= 3
+DACKit_S3D			= 4
+DACKit__Last			= 4
+
+SMPS_S1DACSamples		= 1
+SMPS_S2DACSamples		= 1
 SMPS_S3DACSamples		= 1
 SMPS_SKDACSamples		= 1
-SMPS_S3DDACSamples		= 0
+SMPS_S3DDACSamples		= 1
 SMPS_SCDACSamples		= 0
 
 SMPS_S1PSGEnvelopes		= 0

@@ -9931,7 +9931,7 @@ LevelSelect_S2Options:
 		lea	(LevelSelectText).l,a1
 		lea	(LevSel_MappingOffsets).l,a5
 		moveq	#0,d0
-		move.w	#$11-1,d1		; This is how many entries there are in LevelSelectText
+		move.w	#$12-1,d1		; This is how many entries there are in LevelSelectText
 
 	.writezone:
 		move.w	(a5)+,d3	; Get relative address in plane map to write to
@@ -9960,16 +9960,19 @@ LevelSelect_S2Options:
 		move.w	#make_art_tile('2',0,0),(a2)	; Write (act) '2'
 		dbf	d1,.writezone
 
-		; Assuming the last line was the sound test...
-		move.w	#make_art_tile(' ',0,0),(a2)	; Get rid of (act) '2'
-		lea	-$28*2(a2),a2	; Go back to (act) '1'
-		move.w	#make_art_tile('*',0,0),(a2)	; Replace that with '*'
+		; Sound test is not the last row anymore. Put its asterisk back
+		; and clear the act number under it. Column $25 is 15 cells
+		; past the row label, which is where the writer leaves '1'/'2'.
+		move.w	#make_art_tile('*',0,0),(RAM_start+planeLocH28($25,$16)).l
+		move.w	#make_art_tile(' ',0,0),(RAM_start+planeLocH28($25,$17)).l
 
 		; Overwrite duplicate LAVA REEF 1/2 with 3/4 (obviously, S3 didn't do this)
 		move.w	#make_art_tile('3',0,0),(RAM_start+planeLocH28($25,4)).l
 		move.w	#make_art_tile('4',0,0),(RAM_start+planeLocH28($25,5)).l
 
 		restore
+
+		bsr.w	LevelSelect_StampDrumKit
 
 		; Send our built plane map to VRAM
 		lea	(RAM_start).l,a1
@@ -10141,6 +10144,7 @@ LS_Level_Order:
 		dc.w $4000	; Special Stage 1
 		dc.w $4001	; Special Stage 2
 		dc.w $FFFF	; Sound Test
+		dc.w $5555	; Drum kit (start does not launch a level)
 ; ---------------------------------------------------------------------------
 
 LevelSelect_Return:
@@ -10250,14 +10254,14 @@ loc_7E74:
 		beq.s	loc_7E94
 		subq.w	#1,d0		; decrease by 1
 		bcc.s	loc_7E94	; >= 0?
-		moveq	#$20,d0		; set to $20
+		moveq	#$21,d0		; set to drum kit
 
 loc_7E94:
 		btst	#button_down,d1
 		beq.s	loc_7EA4
 		addq.w	#1,d0		; yes, add 1
-		cmpi.w	#$21,d0
-		blo.s	loc_7EA4	; smaller than $21?
+		cmpi.w	#$22,d0
+		blo.s	loc_7EA4	; smaller than $22?
 		moveq	#0,d0		; if not, set to 0
 
 loc_7EA4:
@@ -10267,7 +10271,11 @@ loc_7EA4:
 
 LevSelControls_CheckLR:
 		cmpi.w	#$20,(Level_select_option).w		; are we in the sound test?
+		beq.s	LevSelControls_SoundTest
+		cmpi.w	#$21,(Level_select_option).w		; drum kit row?
 		bne.s	LevSelControls_SwitchSide	; no
+		bra.w	LevSelControls_DrumKit
+LevSelControls_SoundTest:
 		move.w	(Sound_test_sound).w,d0
 		move.b	(Ctrl_1_pressed).w,d1
 		btst	#button_left,d1
@@ -10307,6 +10315,33 @@ locret_7F06:
 		rts
 ; ---------------------------------------------------------------------------
 
+; Left/right cycle the drum kit. The song keeps playing; the driver
+; uses the new kit on the next drum hit and does not restart the one
+; already streaming.
+LevSelControls_DrumKit:
+		moveq	#0,d0
+		move.b	(DAC_DrumKit).w,d0
+		move.b	(Ctrl_1_pressed).w,d1
+		btst	#button_left,d1
+		beq.s	.right
+		subq.b	#1,d0
+		bcc.s	.right
+		moveq	#DACKit__Last,d0
+
+.right:
+		btst	#button_right,d1
+		beq.s	.store
+		addq.b	#1,d0
+		cmpi.b	#DACKit__Last+1,d0
+		blo.s	.store
+		moveq	#0,d0
+
+.store:
+		move.b	d0,(DAC_DrumKit).w
+		bsr.w	LevelSelect_StampDrumKit
+		bra.w	LevelSelect_PickCharacterNumber
+; ---------------------------------------------------------------------------
+
 LevSelControls_SwitchSide:
 		move.b	(Ctrl_1_pressed).w,d1
 		andi.b	#button_left_mask|button_right_mask,d1
@@ -10338,8 +10373,8 @@ LevelSelect_SwitchTable:
 		dc.b $1F	; 13
 		dc.b $20	; 14
 		dc.b $20	; 15
-		dc.b $20	; 16
-		dc.b $20	; 17
+		dc.b $21	; 16	; SOZ -> drum kit
+		dc.b $21	; 17
 		dc.b 0		; 18
 		dc.b 1		; 19
 		dc.b 2		; 20
@@ -10355,7 +10390,7 @@ LevelSelect_SwitchTable:
 		dc.b $C		; 30
 		dc.b $D		; 31
 		dc.b $E		; 32
-		dc.b $F		; 33
+		dc.b $10	; 33	; drum kit -> SOZ act 1
 		dc.b $10	; 34
 		dc.b $11	; 35
 ; ---------------------------------------------------------------------------
@@ -10470,6 +10505,47 @@ loc_8036:
 		rts
 ; End of function LevelSelect_DrawSoundNumber
 
+; ---------------------------------------------------------------------------
+; Write the current kit name into the level select plane map.
+; Three tiles sit in the highlight, so recoloring the row shows them.
+; ---------------------------------------------------------------------------
+LevelSelect_StampDrumKit:
+		clr.w	(RAM_start+planeLocH28($25,$19)).l	; drop the act '1'
+		clr.w	(RAM_start+planeLocH28($25,$1A)).l	; drop the act '2'
+		moveq	#0,d0
+		move.b	(DAC_DrumKit).w,d0
+		cmpi.b	#DACKit__Last,d0
+		bls.s	.named
+		moveq	#0,d0
+
+.named:
+		move.w	d0,d1
+		add.w	d0,d0
+		add.w	d1,d0				; kit * 3
+		lea	DrumKit_Names(pc),a0
+		lea	(a0,d0.w),a0
+		lea	(RAM_start+planeLocH28($22,$19)).l,a1
+		moveq	#3-1,d1
+
+.char:
+		moveq	#0,d0
+		move.b	(a0)+,d0
+		move.w	d0,(a1)+
+		dbf	d1,.char
+		rts
+; End of function LevelSelect_StampDrumKit
+
+	save
+	codepage LEVELSELECT
+DrumKit_Names:
+		dc.b "S3K"
+		dc.b "S1 "
+		dc.b "S2 "
+		dc.b "S1P"
+		dc.b "S3D"
+	restore
+	even
+
 	; LevelSelect_DrawIcon and LevSel_IconTable used to be here
 
 ; ---------------------------------------------------------------------------
@@ -10509,6 +10585,7 @@ LevSel_MarkTable:	; 4 bytes per level select entry
 		dc.b  $13, $2C, $13, $4A
 		dc.b  $13, $2C, $14, $4A
 		dc.b  $16, $2C, $16, $4A
+		dc.b  $19, $2C,   0,   0	; drum kit, one row, no act number
 LevSel_MappingOffsets:
 		dc.w planeLocH28(3,1)
 		dc.w planeLocH28(3,4)
@@ -10527,6 +10604,7 @@ LevSel_MappingOffsets:
 		dc.w planeLocH28($16,$10)
 		dc.w planeLocH28($16,$13)
 		dc.w planeLocH28($16,$16)
+		dc.w planeLocH28($16,$19)
 LevelSelectText:
 		levselstr "ANGEL ISLAND"
 		levselstr "HYDROCITY"
@@ -10545,6 +10623,7 @@ LevelSelectText:
 		levselstr "BONUS"
 		levselstr "SPECIAL STAGE"
 		levselstr "SOUND TEST  *"
+		levselstr "DRUM KIT"
 		even
 AniPLC_SONICMILES: zoneanimstart
 	; Sonic/Miles animated background

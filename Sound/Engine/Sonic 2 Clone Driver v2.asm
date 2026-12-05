@@ -246,6 +246,11 @@ DACUpdateSample:
 	bset	#6,SMPS_RAM.v_music_fm6_track.PlaybackControl(a6)	; Mark FM6 track as overridden
 .notoverriden:
 
+	; SavedDAC is the Mega PCM sample ID chosen for this drum in Sound/DAC_Remap.asm.
+	; DAC_ApplyKit reads the level-select kit and may replace d2.
+	; It does not talk to the Z80, so a sample already streaming
+	; keeps playing until this new hit replaces it.
+	jsr	(DAC_ApplyKit).l
 	MPCM_play d2
 
     if SMPS_SoundTest
@@ -3713,7 +3718,12 @@ cfSilenceStopTrack:
 ; Has one parameter, the index (1-based) of the DAC sample to play. (TODO - Wait, these are meant to be 1-based?)
 ;
 cfPlayDACSample:
-	MPCM_play (a4)+
+	; Parameter is the Mega PCM sample ID chosen in Sound/DAC_Remap.asm.
+	; This is a new hit requested by the song, so the kit applies here.
+	; Changing the kit elsewhere does not call this.
+	move.b	(a4)+,d2
+	jsr	(DAC_ApplyKit).l
+	MPCM_play d2
 	rts
 ; ===========================================================================
 ; Plays another song or SFX.
