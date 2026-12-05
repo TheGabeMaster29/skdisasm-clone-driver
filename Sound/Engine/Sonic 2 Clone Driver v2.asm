@@ -371,18 +371,14 @@ FMSetFreq:
 	subi.b	#$80,d5				; Make it a zero-based index
 	beq.w	FMSetRest
 	add.b	SMPS_Track.Transpose(a5),d5	; Add track transposition
-	; Retail keeps the full unsigned byte. The old 7-bit mask folded low
-	; notes into the top of a 96-entry table, so the same modulation delta
-	; climbed a smaller f-number and the Hydrocity fans rose further than
-	; the Z80. Index 0 is the slot below C; the table is built so index 1
-	; is the Z80's C.
-	andi.w	#$FF,d5
     if SMPS_Asserts
-	cmpi.w	#256,d5
+	; Crash upon encountering out-of-bound notes
+	cmpi.b	#12*8,d5
 	blo.s	.legal
 	illegal
 .legal:
     endif
+	andi.w	#$7F,d5				; Clear high byte and sign bit
 	add.w	d5,d5
 	move.w	FMFrequencies(pc,d5.w),SMPS_Track.Freq(a5)
 	rts
@@ -390,34 +386,18 @@ FMSetFreq:
 
 ; ===========================================================================
 ; ---------------------------------------------------------------------------
-; FM note values for every unsigned transposed index. Built from the Z80's
-; one-octave series (C at index 1). Block bits are OR'd the way zGetNextNote
-; does, including the wrap past octave 7.
+; FM Note Values: b-0 to a#8
 ; ---------------------------------------------------------------------------
 ; word_72790: FM_Notes:
 FMFrequencies:
-	dc.w $AAFE,$0284,$02AB,$02D3,$02FE,$032D,$035C,$038F,$03C5,$03FF,$043C,$047C
-	dc.w $04C0,$0A84,$0AAB,$0AD3,$0AFE,$0B2D,$0B5C,$0B8F,$0BC5,$0BFF,$0C3C,$0C7C
-	dc.w $0CC0,$1284,$12AB,$12D3,$12FE,$132D,$135C,$138F,$13C5,$13FF,$143C,$147C
-	dc.w $14C0,$1A84,$1AAB,$1AD3,$1AFE,$1B2D,$1B5C,$1B8F,$1BC5,$1BFF,$1C3C,$1C7C
-	dc.w $1CC0,$2284,$22AB,$22D3,$22FE,$232D,$235C,$238F,$23C5,$23FF,$243C,$247C
-	dc.w $24C0,$2A84,$2AAB,$2AD3,$2AFE,$2B2D,$2B5C,$2B8F,$2BC5,$2BFF,$2C3C,$2C7C
-	dc.w $2CC0,$3284,$32AB,$32D3,$32FE,$332D,$335C,$338F,$33C5,$33FF,$343C,$347C
-	dc.w $34C0,$3A84,$3AAB,$3AD3,$3AFE,$3B2D,$3B5C,$3B8F,$3BC5,$3BFF,$3C3C,$3C7C
-	dc.w $3CC0,$4284,$42AB,$42D3,$42FE,$432D,$435C,$438F,$43C5,$43FF,$443C,$447C
-	dc.w $44C0,$4A84,$4AAB,$4AD3,$4AFE,$4B2D,$4B5C,$4B8F,$4BC5,$4BFF,$4C3C,$4C7C
-	dc.w $4CC0,$5284,$52AB,$52D3,$52FE,$532D,$535C,$538F,$53C5,$53FF,$543C,$547C
-	dc.w $54C0,$5A84,$5AAB,$5AD3,$5AFE,$5B2D,$5B5C,$5B8F,$5BC5,$5BFF,$5C3C,$5C7C
-	dc.w $5CC0,$6284,$62AB,$62D3,$62FE,$632D,$635C,$638F,$63C5,$63FF,$643C,$647C
-	dc.w $64C0,$6A84,$6AAB,$6AD3,$6AFE,$6B2D,$6B5C,$6B8F,$6BC5,$6BFF,$6C3C,$6C7C
-	dc.w $6CC0,$7284,$72AB,$72D3,$72FE,$732D,$735C,$738F,$73C5,$73FF,$743C,$747C
-	dc.w $74C0,$7A84,$7AAB,$7AD3,$7AFE,$7B2D,$7B5C,$7B8F,$7BC5,$7BFF,$7C3C,$7C7C
-	dc.w $7CC0,$8284,$82AB,$82D3,$82FE,$832D,$835C,$838F,$83C5,$83FF,$843C,$847C
-	dc.w $84C0,$8A84,$8AAB,$8AD3,$8AFE,$8B2D,$8B5C,$8B8F,$8BC5,$8BFF,$8C3C,$8C7C
-	dc.w $8CC0,$9284,$92AB,$92D3,$92FE,$932D,$935C,$938F,$93C5,$93FF,$943C,$947C
-	dc.w $94C0,$9A84,$9AAB,$9AD3,$9AFE,$9B2D,$9B5C,$9B8F,$9BC5,$9BFF,$9C3C,$9C7C
-	dc.w $9CC0,$A284,$A2AB,$A2D3,$A2FE,$A32D,$A35C,$A38F,$A3C5,$A3FF,$A43C,$A47C
-	dc.w $A4C0,$AA84,$AAAB,$AAD3
+	dc.w $025E,$0284,$02AB,$02D3,$02FE,$032D,$035C,$038F,$03C5,$03FF,$043C,$047C
+	dc.w $0A5E,$0A84,$0AAB,$0AD3,$0AFE,$0B2D,$0B5C,$0B8F,$0BC5,$0BFF,$0C3C,$0C7C
+	dc.w $125E,$1284,$12AB,$12D3,$12FE,$132D,$135C,$138F,$13C5,$13FF,$143C,$147C
+	dc.w $1A5E,$1A84,$1AAB,$1AD3,$1AFE,$1B2D,$1B5C,$1B8F,$1BC5,$1BFF,$1C3C,$1C7C
+	dc.w $225E,$2284,$22AB,$22D3,$22FE,$232D,$235C,$238F,$23C5,$23FF,$243C,$247C
+	dc.w $2A5E,$2A84,$2AAB,$2AD3,$2AFE,$2B2D,$2B5C,$2B8F,$2BC5,$2BFF,$2C3C,$2C7C
+	dc.w $325E,$3284,$32AB,$32D3,$32FE,$332D,$335C,$338F,$33C5,$33FF,$343C,$347C
+	dc.w $3A5E,$3A84,$3AAB,$3AD3,$3AFE,$3B2D,$3B5C,$3B8F,$3BC5,$3BFF,$3C3C,$3C7C
 
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
