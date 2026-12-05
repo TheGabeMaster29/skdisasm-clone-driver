@@ -2030,6 +2030,21 @@ FMSilenceChannel:
 	rts
 ; End of function FMSilenceChannel
 
+; Sonic 3's voice change (cfSetVoice -> zSetMaxRelRate) only forces D1L/RR
+; to $FF, then loads the instrument. It does not key the channel off or zero
+; total level. A following smpsNoAttack keeps the operators keyed on.
+SetMaxRelRate:
+	move.w	#$80,d3				; D1L/RR, operator 1
+	moveq	#-1,d1				; D1L minimum, RR maximum
+	moveq	#4-1,d4
+.op:
+	move.b	d3,d0
+	bsr.w	WriteFMIorII
+	addq.b	#4,d3				; Operators 2, 3, 4
+	dbf	d4,.op
+	rts
+; End of function SetMaxRelRate
+
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
 ; sub_7256A:
@@ -3274,7 +3289,12 @@ cfSetVoice:
 	bmi.s	locret_72CAA
 	btst	#2,SMPS_Track.PlaybackControl(a5)	; Is SFX overriding this track?
 	bne.s	locret_72CAA				; Return if yes
-	bsr.w	FMSilenceChannel
+	; Do not call FMSilenceChannel. That keys the note off and mutes every
+	; operator. sfx_BigRing ($C0) plays a short FM4 attack, then changes
+	; voice and holds the new pitch with smpsNoAttack. With SMPS_Z80NoAttack
+	; the hold does not key on again, so FM4 dropped out for the rest of
+	; the giant-ring sound while FM5 kept going.
+	bsr.w	SetMaxRelRate
 
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
