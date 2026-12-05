@@ -156,19 +156,27 @@ SMPS_startZ80_safe macro
     endm
 
 ; ---------------------------------------------------------------------------
-; Macros to wait for when the YM2612 isn't busy.
+; YM2612 busy handling.
 ;
-; Might as well document this a little:
-; When you write to the YM2612's data ports, it takes 2 YM cycles
-; for the BUSY flag to set itself. A YM-cycle takes 6 cycles on the
-; 68k, so we wait 12 cycles before checking the flag.
+; A data-port write leaves BUSY clear for 2 YM cycles, then keeps it set
+; for 32 YM cycles. On a stock ~7.67 MHz 68000 one YM cycle is 6 CPU
+; cycles, so that is 12 cycles before the flag rises and 192 cycles while
+; it stays set. The high period is the operator/channel commit window.
 ;
-; The BUSY flag is seemingly hardcoded to last 32 YM cycles, or 192
-; 68k cycles, so theoretically I could just burn a bunch of cycles
-; here with ineffective instructions, but I think checking the flag
-; would let me be a bit more precise (I don't know exactly *when* in
-; the 12-cycle instruction the YM2612 is actually written to).
+; SMPS_delayYM is only that 12-cycle pad (the Z80 stop uses it). It is
+; not long enough to prove BUSY has risen: SMPS_waitYM would sample the
+; flag while it is still clear and fall through. An overclocked 68000
+; finishes the same pad even sooner, and the $2A address write that
+; follows then cancels a byte the chip has not committed yet.
+;
+; SMPS_waitYMData waits until BUSY is actually set, then SMPS_waitYM
+; spins until it clears. The rise wait is bounded so a core that never
+; raises BUSY cannot hang. 32 tries is a few hundred CPU cycles: past
+; the rise at any overclock this driver will meet, and still inside the
+; 32-YM-cycle high period, so the poll cannot step over the flag.
 ; ---------------------------------------------------------------------------
+
+SMPS_YM_BUSY_RISE_TRIES = 32
 
 SMPS_delayYM macro
 	nop		; 4(1/0)
@@ -179,6 +187,16 @@ SMPS_delayYM macro
 SMPS_waitYM macro
 .loop:	tst.b	(a0)	; 8(2/0)
 	bmi.s	.loop	; 10(2/0) | 8(1/0)
+    endm
+
+SMPS_waitYMData macro
+	move.l	d2,-(sp)
+	moveq	#SMPS_YM_BUSY_RISE_TRIES-1,d2
+.rise:	tst.b	(a0)
+	bmi.s	.risen		; BUSY is visible; the chip has accepted the byte
+	dbf	d2,.rise	; flag still clear: too early, or this core has no BUSY
+.risen:	move.l	(sp)+,d2
+	SMPS_waitYM		; spin until the commit window has elapsed
     endm
 
 ; ---------------------------------------------------------------------------
