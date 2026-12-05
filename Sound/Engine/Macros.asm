@@ -158,25 +158,30 @@ SMPS_startZ80_safe macro
 ; ---------------------------------------------------------------------------
 ; YM2612 busy handling.
 ;
-; A data-port write leaves BUSY clear for 2 YM cycles, then keeps it set
-; for 32 YM cycles. On a stock ~7.67 MHz 68000 one YM cycle is 6 CPU
-; cycles, so that is 12 cycles before the flag rises and 192 cycles while
-; it stays set. The high period is the operator/channel commit window.
+; One YM internal cycle is 6 CPU cycles at a stock ~7.67 MHz 68000.
+; Nuked OPN2 has a single write latch. The address byte and the data
+; byte have to be written on different internal cycles, or the data
+; byte replaces the address and the operator/channel register is never
+; updated. The data move alone is about 12 CPU cycles. That is 8 stock
+; cycles at 150% (still two internal cycles) and about 7 at 175%, which
+; is Genesis Plus GX's next step, so the pair collapses. Higher steps
+; are worse. The YM3438 notes also ask for 17 YM-input clocks after an
+; address write. SMPS_settleYMAddress is long enough that those 17
+; clocks still fit at 500%, the top of that overclock list.
 ;
-; SMPS_delayYM is only that 12-cycle pad (the Z80 stop uses it). It is
-; not long enough to prove BUSY has risen: SMPS_waitYM would sample the
-; flag while it is still clear and fall through. An overclocked 68000
-; finishes the same pad even sooner, and the $2A address write that
-; follows then cancels a byte the chip has not committed yet.
-;
-; SMPS_waitYMData waits until BUSY is actually set, then SMPS_waitYM
-; spins until it clears. The rise wait is bounded so a core that never
-; raises BUSY cannot hang. 32 tries is a few hundred CPU cycles: past
-; the rise at any overclock this driver will meet, and still inside the
-; 32-YM-cycle high period, so the poll cannot step over the flag.
+; A data write then leaves BUSY clear for 2 YM cycles and sets it for
+; 32 (192 stock CPU cycles). That high period covers the commit window:
+; 83 YM-input clocks for an operator or global byte, 47 for a channel
+; byte (frequency, algorithm, pan). SMPS_waitYMData waits until BUSY is
+; visible and then SMPS_waitYM spins until it clears, which is when the
+; $2A DAC address may be written. If a core never raises BUSY, the rise
+; poll stops and a fixed hold still covers those 83 clocks at 500%.
+; SMPS_delayYM stays the 12-cycle pad used when stopping the Z80.
 ; ---------------------------------------------------------------------------
 
 SMPS_YM_BUSY_RISE_TRIES = 32
+SMPS_YM_ADDR_SETTLE = 8
+SMPS_YM_WRITE_HOLD = 40
 
 SMPS_delayYM macro
 	nop		; 4(1/0)
@@ -189,14 +194,28 @@ SMPS_waitYM macro
 	bmi.s	.loop	; 10(2/0) | 8(1/0)
     endm
 
+SMPS_settleYMAddress macro
+	move.l	d2,-(sp)
+	moveq	#SMPS_YM_ADDR_SETTLE-1,d2
+.adr:	nop
+	dbf	d2,.adr
+	move.l	(sp)+,d2
+    endm
+
 SMPS_waitYMData macro
 	move.l	d2,-(sp)
 	moveq	#SMPS_YM_BUSY_RISE_TRIES-1,d2
 .rise:	tst.b	(a0)
-	bmi.s	.risen		; BUSY is visible; the chip has accepted the byte
-	dbf	d2,.rise	; flag still clear: too early, or this core has no BUSY
-.risen:	move.l	(sp)+,d2
-	SMPS_waitYM		; spin until the commit window has elapsed
+	bmi.s	.seen
+	dbf	d2,.rise
+	move.w	#SMPS_YM_WRITE_HOLD-1,d2	; BUSY never rose: hold the commit window anyway
+.hold:	nop
+	dbf	d2,.hold
+	move.l	(sp)+,d2
+	bra.s	.out
+.seen:	move.l	(sp)+,d2
+	SMPS_waitYM				; spin until BUSY clears
+.out:
     endm
 
 ; ---------------------------------------------------------------------------
