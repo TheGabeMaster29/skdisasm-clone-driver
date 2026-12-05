@@ -39,7 +39,7 @@ strip_padding = 1|Sonic3_Complete
 FixBugs = 1
 ; If 1, fixes multiple bugs within the game
 
-AlwaysEnableCheats = 1
+AlwaysEnableCheats = 0
 ; If 1, the level-select and debug cheats are on from the title screen.
 ; The retail title code that would enter them is still dummied out (it returns
 ; immediately). With this set, the title menu has a third option: highlight it
