@@ -21,6 +21,10 @@
 ; Include sound driver macros and functions
 MSUMode = 0 ; if 1, enable MSU
 OptimiseStopZ80	= 2	; if 1, remove stopZ80 and startZ80, if 2, use only for controllers and Hint (no effect on sound driver)
+; sonicretro/skdisasm sets this to 3 in s3.asm and 4 in sonic3k.asm. The clone
+; driver does not read it. Music, SFX, and the miniboss ID use it to pick the
+; Sonic 3 files instead of the Sonic & Knuckles files.
+SonicDriverVer = 3
 		include "Sound/Definitions.asm"
 ; ---------------------------------------------------------------------------
 

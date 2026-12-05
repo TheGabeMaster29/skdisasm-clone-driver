@@ -409,13 +409,13 @@ Snd_S3_Miniboss_Loop06:
 Snd_S3_Miniboss_PSG3:
 	smpsPSGform         $E7
 	dc.b	nRst, $60
-	smpsPSGvoice        sTone_26
+	smpsPSGvoice        sTone_26a
 	dc.b	nMaxPSG1, $60
 	smpsPSGvoice        sTone_02
 	smpsCall            Snd_S3_Miniboss_Call0D
 	dc.b	nRst, $60
 	smpsCall            Snd_S3_Miniboss_Call0D
-	smpsPSGvoice        sTone_26
+	smpsPSGvoice        sTone_26a
 	dc.b	nMaxPSG1, $60
 	smpsPSGvoice        sTone_02
 	smpsCall            Snd_S3_Miniboss_Call0D

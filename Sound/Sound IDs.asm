@@ -59,7 +59,14 @@ mus_ExtraLife =			SMPS_id(ptr_mus2A)
 mus_Emerald =			SMPS_id(ptr_mus2B)
 mus_Invincibility =		SMPS_id(ptr_mus2C)
 mus_CompetitionMenu =		SMPS_id(ptr_mus2D)
-mus_Miniboss =			SMPS_id(ptr_mus18)					; ptr_mus2E
+	; sonicretro/skdisasm plays Miniboss (Sonic 3) for this ID when
+	; SonicDriverVer is 3, and Miniboss (Sonic & Knuckles) otherwise.
+	; mus_MinibossK ($18) stays the Sonic & Knuckles theme in both games.
+	if SonicDriverVer==3
+mus_Miniboss =			SMPS_id(ptr_mus2E)
+	else
+mus_Miniboss =			SMPS_id(ptr_mus18)
+	endif
 mus_DataSelect =		SMPS_id(ptr_mus2F)
 mus_FinalBoss =			SMPS_id(ptr_mus30)
 mus_Drowning =			SMPS_id(ptr_mus31)
