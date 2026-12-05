@@ -366,7 +366,15 @@ FMDoNext:
 ; sub_71D22:
 FMSetFreq:
 	subi.b	#$80,d5				; Make it a zero-based index
-	beq.w	TrackSetRest
+	bne.s	.note
+	; A rest has to come back here so FMDoNext can read the duration.
+	; Branching to TrackSetRest returns past that read, the timeout
+	; stays 0, and the next frame wraps it to 255. The channel is then
+	; silent for about four seconds, which drops the opening bass notes
+	; of the Sonic 3 Mini-Boss.
+	bsr.w	TrackSetRest
+	rts
+.note:
 	add.b	SMPS_Track.Transpose(a5),d5	; Add track transposition
     if SMPS_Asserts
 	; Crash upon encountering out-of-bound notes
