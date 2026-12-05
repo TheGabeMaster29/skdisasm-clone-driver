@@ -1993,7 +1993,12 @@ DoFadeOut:
 ; Sonic 3 does both when the sound is accepted (zKeyOffIfActive,
 ; zFMClearSSGEGOps). A stuck SSG-EG makes this voice buzz, and keying the
 ; new note on before the old one has released makes the attack punchier.
+; d1 is the sound's voice pointer. Sound_PlaySFX reuses it for every
+; channel, so a chord such as sfx_Perfect ($75: FM3, then FM4, then FM5)
+; would otherwise load only the first channel's instrument. The SSG-EG
+; data byte is zero, which needs d1, so the pointer is kept across that.
 ReleaseFMForSFX:
+	move.l	d1,-(sp)
 	bsr.w	SendFMNoteOff
 	move.w	#$90,d3				; SSG-EG operator 1
 	moveq	#0,d1
@@ -2003,6 +2008,7 @@ ReleaseFMForSFX:
 	bsr.w	WriteFMIorII
 	addq.b	#4,d3				; Operators 2, 3, 4
 	dbf	d4,.op
+	move.l	(sp)+,d1
 	rts
 
 FMSilenceChannel:
