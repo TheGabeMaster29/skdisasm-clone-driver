@@ -54,7 +54,7 @@ SMPS_Z80NoAttack		= 1
 ;	| with smpsNoAttack does not restart after an SFX releases the channel.
 ;	| If 0, smpsNoAttack matches SMPS 68k (Sonic 1 / 2) and keys the note on.
 ;
-SMPS_DelayFirstFrame		= 0
+SMPS_DelayFirstFrame		= 1
 ;	| If 1, restore the older tempo timing. The tempo counter starts at the
 ;	| song's tempo, and the tempo check runs before the notes. When the tempo
 ;	| is $80 or higher, the first note is held for one extra frame. If 0, the
