@@ -6,10 +6,6 @@ The sound driver is ported from SCE:
 
 See: https://github.com/TheBlad768/Sonic-Clean-Engine-S.C.E.-
 
-# TO-DO LIST
-
-- [x] Fix Special Stage music tempo S3K: (loc_905C), S3: (loc_7F9A)
-
 # DISCLAIMER
 
 Any and all content presented in this repository is presented for informational and educational purposes only.
