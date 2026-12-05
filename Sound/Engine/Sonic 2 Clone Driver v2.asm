@@ -369,10 +369,8 @@ FMSetFreq:
 	bne.s	.note
 	; A rest has to come back here so FMDoNext can read the duration.
 	; Branching to TrackSetRest returns past that read, the timeout
-	; stays 0, and the next frame wraps it to 255. The channel is then
-	; silent for about four seconds, which drops the opening bass notes
-	; of the Sonic 3 Mini-Boss.
-	bsr.w	TrackSetRest
+	; stays 0, and the next frame wraps it to 255.
+	bsr.w	FMSetRest
 	rts
 .note:
 	add.b	SMPS_Track.Transpose(a5),d5	; Add track transposition
@@ -434,6 +432,21 @@ SetDuration:
 ; End of function SetDuration
 
 ; ===========================================================================
+; S3's Z80 silences an FM rest but keeps the last pitch. A following
+; duration-only byte then keys that pitch again. Mini-Boss (Sonic 3)
+; writes the opening FM2 bass that way (nRst,$03,$05): the $05 is the
+; note that was missing once the rest's own duration was being read.
+; SFX, and any song whose header byte 5 is clear, still drop the pitch.
+FMSetRest:
+	tst.b	SMPS_RAM.variables.v_s3_fm_rest(a6)
+	beq.w	TrackSetRest
+	move.l	a5,d5
+	sub.l	a6,d5
+	cmpi.w	#SMPS_RAM.v_music_fm_tracks_end,d5
+	bhs.w	TrackSetRest
+	bset	#1,SMPS_Track.PlaybackControl(a5)	; Set 'track at rest' bit
+	rts
+
 ; loc_71D58:
 TrackSetRest:
 	bset	#1,SMPS_Track.PlaybackControl(a5)	; Set 'track at rest' bit
@@ -1175,6 +1188,8 @@ Sound_PlayBGM:
 
 .nopalmode:
 	movea.l	d1,a4			; a4 now points to (uncompressed) song data
+	move.b	5(a4),SMPS_RAM.variables.v_s3_fm_rest(a6)
+	andi.b	#1,SMPS_RAM.variables.v_s3_fm_rest(a6)
 	move.w	(a4),d2			; Load voice pointer
     if SMPS_EnableUniversalVoiceBank
 	bne.s	.doesNotUseUniVoiceBank

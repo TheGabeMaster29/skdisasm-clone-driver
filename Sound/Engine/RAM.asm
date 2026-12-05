@@ -102,6 +102,8 @@ f_force_pal_tempo			= 2	; flag for if the current song must play at PAL speed on
 	v_contsfx_channels:		ds.b 1
     endif
 
+	v_s3_fm_rest:			ds.b 1	; header byte 5 bit 0: S3 FM rests keep their pitch
+
 SMPS_RAM_Variables ENDSTRUCT
 
 ; ---------------------------------------------------------------------------
