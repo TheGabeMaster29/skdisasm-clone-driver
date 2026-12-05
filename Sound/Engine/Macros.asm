@@ -158,44 +158,35 @@ SMPS_startZ80_safe macro
 ; ---------------------------------------------------------------------------
 ; YM2612 busy handling.
 ;
-; One YM internal cycle is 6 CPU cycles at a stock ~7.67 MHz 68000.
-; Nuked OPN2 has a single write latch. The address byte and the data
-; byte have to be written on different internal cycles, or the data
-; byte replaces the address and the operator or channel register is
-; never updated. The data move alone is about 12 CPU cycles: still two
-; internal cycles at 150%, and about one at 175%, which is Genesis Plus
-; GX's next step. SMPS_settleYMAddress is 12 NOPs (48 CPU cycles). That
-; is still 17 YM-input clocks through 275% (48/2.75), and still more
-; than one internal cycle at 500% (48/5 = 9.6 clocks, and a cycle is 6).
-; The previous settle loop was about 150 cycles so those 17 clocks would
-; also fit at 500%. Stock speed, which is what Kega Fusion runs, paid
-; that on every WriteFMI / WriteFMII.
+; Retail Sonic 1 (s1disasm WriteFMI) does not countdown. It waits until
+; bit 7 is clear, writes the address, burns three NOPs, waits until bit
+; 7 is clear again, then writes the data. When the flag is already
+; clear, each wait is one status read. That is the whole address/data
+; gap: 3 NOPs plus that read, then the data move. The data bus cycle
+; lands about 36 CPU cycles after the address. That covers the 17
+; YM-input clocks at 175% (36/1.75 is about 20) and is still three
+; internal cycles at 200%.
+; Sonic 1 on Nuked overclock keeps its FM music; the known miss
+; is the SEGA sample cutting short, which this gap is not.
 ;
-; A data write then leaves BUSY clear for 2 YM cycles and sets it for
-; 32 (192 stock CPU cycles). That high period is the commit window:
-; 83 YM-input clocks for an operator or global byte, 47 for a channel
-; byte (frequency, algorithm, pan). SMPS_waitYMData polls until BUSY is
-; visible and then SMPS_waitYM spins until it clears. That clear wait
-; is when the $2A DAC address may be written, and it stays. Nuked, and
-; GPGX's discrete and ASIC models, raise BUSY, so they take this path.
-; Five reads put the last sample about 70 CPU cycles after the data
-; write, which is after the 2-cycle low gap even at 500%.
+; SMPS_settleYMAddress is that retail gap. SMPS_waitYM spins only while
+; bit 7 is set, so Kega Fusion (flag never rises) pays one read, not a
+; five-read poll and not a nop countdown.
 ;
-; A core that never raises BUSY (Kega Fusion; GPGX's enhanced MAME
-; model) used to exhaust a 32-read poll and then burn a 40-iteration
-; hold, about 560 cycles, sized for the 83-clock window at 500%. With
-; the long settle, a busy music frame ran past the next VBlank. The
-; driver is called at the end of VBlank with interrupts on, and the
-; running flag then skips that tick, so the song lags. The miss path
-; is now five reads plus a 4-iteration pad, about 180 CPU cycles: the
-; 83-clock window at 175% (83*1.75 = 145), not at 500%.
+; Retail stops the Z80 for the whole update and does not write $2A
+; between registers. Mega PCM restarts the Z80 after every write, so
+; the DAC address has to be put back first. A data write leaves BUSY
+; low for 2 YM cycles (21 CPU cycles at 175%) and then high for 32.
+; Eight NOPs put the following SMPS_waitYM after that rise through
+; about 300%. Nuked and GPGX discrete/ASIC then spin until BUSY clears,
+; which is when $2A may be written. A core that never raises BUSY takes
+; one read and continues. 500% can still sample the low gap and write
+; $2A early; 175% does not.
 ; SMPS_waitYM itself does not time out: BUSY clears on its own only while
 ; the Z80 is stopped. MPCM_stopZ80 masks interrupts for that whole window
 ; so a water H-int cannot restart the Z80 and leave bit 7 stuck.
 ; SMPS_delayYM stays the 12-cycle pad used when stopping the Z80.
 ; ---------------------------------------------------------------------------
-
-SMPS_YM_WRITE_HOLD = 4
 
 SMPS_delayYM macro
 	nop		; 4(1/0)
@@ -208,43 +199,24 @@ SMPS_waitYM macro
 	bmi.s	.loop	; 10(2/0) | 8(1/0)
     endm
 
-; 12 NOPs = 48(12/0). Does not touch d2.
+; Retail Sonic 1: 3 NOPs, then one busy check, then the data byte.
 SMPS_settleYMAddress macro
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
-	nop
+	SMPS_delayYM
+	SMPS_waitYM
     endm
 
-; Busy flag rose: spin until it clears (Nuked / discrete / ASIC).
-; Never rose: ~80 cycles of reads plus a 4-trip nop/dbf (~100) = ~180.
+; Eight NOPs (32 cycles) cover the 2-cycle low gap at 175% (21 cycles).
+; Then spin only while BUSY is actually set.
 SMPS_waitYMData macro
-	tst.b	(a0)
-	bmi.s	.seen
-	tst.b	(a0)
-	bmi.s	.seen
-	tst.b	(a0)
-	bmi.s	.seen
-	tst.b	(a0)
-	bmi.s	.seen
-	tst.b	(a0)
-	bmi.s	.seen
-	move.l	d2,-(sp)
-	moveq	#SMPS_YM_WRITE_HOLD-1,d2
-.hold:	nop
-	dbf	d2,.hold
-	move.l	(sp)+,d2
-	bra.s	.out
-.seen:	SMPS_waitYM				; spin until BUSY clears
-.out:
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	nop
+	SMPS_waitYM
     endm
 
 ; ---------------------------------------------------------------------------
