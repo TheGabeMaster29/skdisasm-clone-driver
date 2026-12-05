@@ -156,19 +156,32 @@ SMPS_startZ80_safe macro
     endm
 
 ; ---------------------------------------------------------------------------
-; Macros to wait for when the YM2612 isn't busy.
+; YM2612 busy handling.
 ;
-; Might as well document this a little:
-; When you write to the YM2612's data ports, it takes 2 YM cycles
-; for the BUSY flag to set itself. A YM-cycle takes 6 cycles on the
-; 68k, so we wait 12 cycles before checking the flag.
+; One YM internal cycle is 6 CPU cycles at a stock ~7.67 MHz 68000.
+; Nuked OPN2 has a single write latch. The address byte and the data
+; byte have to be written on different internal cycles, or the data
+; byte replaces the address and the operator/channel register is never
+; updated. The data move alone is about 12 CPU cycles. That is 8 stock
+; cycles at 150% (still two internal cycles) and about 7 at 175%, which
+; is Genesis Plus GX's next step, so the pair collapses. Higher steps
+; are worse. The YM3438 notes also ask for 17 YM-input clocks after an
+; address write. SMPS_settleYMAddress is long enough that those 17
+; clocks still fit at 500%, the top of that overclock list.
 ;
-; The BUSY flag is seemingly hardcoded to last 32 YM cycles, or 192
-; 68k cycles, so theoretically I could just burn a bunch of cycles
-; here with ineffective instructions, but I think checking the flag
-; would let me be a bit more precise (I don't know exactly *when* in
-; the 12-cycle instruction the YM2612 is actually written to).
+; A data write then leaves BUSY clear for 2 YM cycles and sets it for
+; 32 (192 stock CPU cycles). That high period covers the commit window:
+; 83 YM-input clocks for an operator or global byte, 47 for a channel
+; byte (frequency, algorithm, pan). SMPS_waitYMData waits until BUSY is
+; visible and then SMPS_waitYM spins until it clears, which is when the
+; $2A DAC address may be written. If a core never raises BUSY, the rise
+; poll stops and a fixed hold still covers those 83 clocks at 500%.
+; SMPS_delayYM stays the 12-cycle pad used when stopping the Z80.
 ; ---------------------------------------------------------------------------
+
+SMPS_YM_BUSY_RISE_TRIES = 32
+SMPS_YM_ADDR_SETTLE = 8
+SMPS_YM_WRITE_HOLD = 40
 
 SMPS_delayYM macro
 	nop		; 4(1/0)
@@ -179,6 +192,30 @@ SMPS_delayYM macro
 SMPS_waitYM macro
 .loop:	tst.b	(a0)	; 8(2/0)
 	bmi.s	.loop	; 10(2/0) | 8(1/0)
+    endm
+
+SMPS_settleYMAddress macro
+	move.l	d2,-(sp)
+	moveq	#SMPS_YM_ADDR_SETTLE-1,d2
+.adr:	nop
+	dbf	d2,.adr
+	move.l	(sp)+,d2
+    endm
+
+SMPS_waitYMData macro
+	move.l	d2,-(sp)
+	moveq	#SMPS_YM_BUSY_RISE_TRIES-1,d2
+.rise:	tst.b	(a0)
+	bmi.s	.seen
+	dbf	d2,.rise
+	move.w	#SMPS_YM_WRITE_HOLD-1,d2	; BUSY never rose: hold the commit window anyway
+.hold:	nop
+	dbf	d2,.hold
+	move.l	(sp)+,d2
+	bra.s	.out
+.seen:	move.l	(sp)+,d2
+	SMPS_waitYM				; spin until BUSY clears
+.out:
     endm
 
 ; ---------------------------------------------------------------------------
