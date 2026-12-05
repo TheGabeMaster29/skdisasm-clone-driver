@@ -110,9 +110,10 @@ SMPS_UpdateDriver:
 	lea	SMPS_Track.len(a5),a5
 	tst.b	SMPS_Track.PlaybackControl(a5)	; Is track playing
 	bpl.s	.locret				; Branch if not
-	bra.w	PSGUpdateTrack
+	bsr.w	PSGUpdateTrack
 .locret:
     endif
+	bsr.w	TempoSpeedup
 	rts
 ; End of function SMPS_UpdateDriver
 
@@ -1129,6 +1130,7 @@ Sound_PlayBGM:
 	bclr	#f_1up_playing,SMPS_RAM.variables.bitfield2(a6)
 ; loc_7202C:
 .bgm_loadMusic:
+	clr.w	SMPS_RAM.variables.v_tempo_speedup(a6)	; New song plays at its own tempo
 	; Reset Mega PCM's pan shadow to centre. Track RAM is already set to $C0
 	; below, but Mega PCM keeps a separate pan so it can restore music after
 	; a DAC SFX. Without this, a song that never sends its own pan command
@@ -2140,6 +2142,21 @@ InitMusicPlayback:
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
 ; sub_7260C:
+; zTempoSpeedup from the Z80 driver. The value is not a tempo: the driver
+; counts it down twice a frame (the Z80 check runs after both SFX and music),
+; and an extra music update runs each time the count expires. The song's own
+; tempo is left alone. Special Stage uses $20, $18, $10, then $08.
+TempoSpeedup:
+	move.b	SMPS_RAM.variables.v_tempo_speedup(a6),d0
+	beq.s	.ret
+	subq.b	#2,SMPS_RAM.variables.v_tempo_speedup_timeout(a6)
+	bls.s	.again				; expired, or the subtract borrowed
+.ret:
+	rts
+.again:
+	move.b	d0,SMPS_RAM.variables.v_tempo_speedup_timeout(a6)
+	bra.w	UpdateMusic
+
 TempoWait:	; Clownacy | Ported straight from S3K's Z80 driver
 	move.b	SMPS_RAM.variables.v_main_tempo(a6),d0		; Get current tempo value
 	add.b	d0,SMPS_RAM.variables.v_main_tempo_timeout(a6)

@@ -94,6 +94,9 @@ f_force_pal_tempo			= 2	; flag for if the current song must play at PAL speed on
 	v_pal_audio_countdown:		ds.b 1
 	v_communication_byte:		ds.b 1
 
+	v_tempo_speedup:		ds.b 1	; Z80 zTempoSpeedup: frames between extra music updates
+	v_tempo_speedup_timeout:	ds.b 1	; counts down by 2 per frame; 0 requests another update
+
     if SMPS_EnableContSFX
 	v_current_contsfx:		ds.w 1
 	v_contsfx_channels:		ds.b 1

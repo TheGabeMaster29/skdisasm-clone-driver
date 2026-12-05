@@ -11430,11 +11430,15 @@ loc_905C:
 		beq.s	loc_907E
 		addi.w	#$400,(Special_stage_rate).w
 
-		; set tempo
-		moveq	#0,d0
+		; Same value retail stores in zTempoSpeedup. The song tempo stays $25;
+		; this countdown makes the driver run an extra music update every
+		; (value/2) frames, so the theme speeds up with the stage.
 		move.b	(Special_stage_rate).w,d0
-		lsr.b	#2,d0	; division by 4
-		move.b	SStage_TempoTable-5(pc,d0.w),(Clone_Driver_RAM+SMPS_RAM.variables.v_main_tempo).w
+		subi.b	#$20,d0
+		neg.b	d0
+		add.b	d0,d0
+		addq.b	#8,d0
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.variables.v_tempo_speedup).w
 
 loc_907E:
 		bsr.w	sub_9580
@@ -11448,15 +11452,6 @@ loc_907E:
 		bpl.s	loc_909E
 		addi.b	#$C,d0
 		bra.s	loc_90A8
-; ---------------------------------------------------------------------------
-
-SStage_TempoTable:
-
-		; thanks to DarkShamilKhan for this tempo table
-		dc.b $20	; 5
-		dc.b $18	; 6
-		dc.b $10	; 7
-		dc.b 8	; 8
 ; ---------------------------------------------------------------------------
 
 loc_909E:
