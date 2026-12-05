@@ -110,9 +110,10 @@ SMPS_UpdateDriver:
 	lea	SMPS_Track.len(a5),a5
 	tst.b	SMPS_Track.PlaybackControl(a5)	; Is track playing
 	bpl.s	.locret				; Branch if not
-	bra.w	PSGUpdateTrack
+	bsr.w	PSGUpdateTrack
 .locret:
     endif
+	bsr.w	TempoSpeedup
 	rts
 ; End of function SMPS_UpdateDriver
 
@@ -120,6 +121,9 @@ SMPS_UpdateDriver:
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
 UpdateMusic:
+    if SMPS_DelayFirstFrame
+	bsr.w	TempoWait
+    endif
 	lea	SMPS_RAM.v_music_dac_track(a6),a5
 	tst.b	SMPS_Track.PlaybackControl(a5)		; Is DAC track playing?
 	bpl.s	.dacdone				; Branch if not
@@ -161,10 +165,14 @@ UpdateMusic:
 	dbf	d7,.bgmpwmloop
     endif
 
+    if SMPS_DelayFirstFrame
+	rts
+    else
 	; This has been moved to after the UpdateTrack calls to prevent
 	; tracks being delayed on their first frame of playback, causing
 	; hanging notes.
 	bra.w	TempoWait
+    endif
 ; End of function UpdateMusic
 
 
@@ -283,6 +291,13 @@ FMUpdateTrack:
 	bne.s	.locret
 	bsr.w	DoModulation
 	bsr.w	FMPrepareNote	; 'bsr' is necessary in case this function alters the stack pointer
+    if SMPS_Z80NoAttack
+	; SMPS Z80 does not key on for smpsNoAttack. The pitch is updated above,
+	; so a note that is already sounding glides, but a channel that was silent
+	; (drowning FM3, or a held note released by an SFX) stays silent.
+	btst	#4,SMPS_Track.PlaybackControl(a5)
+	bne.s	.locret
+    endif
 	bra.w	FMNoteOn
 ; ===========================================================================
 ; loc_71CE0:
@@ -351,7 +366,7 @@ FMDoNext:
 ; sub_71D22:
 FMSetFreq:
 	subi.b	#$80,d5				; Make it a zero-based index
-	beq.w	TrackSetRest
+	beq.w	FMSetRest
 	add.b	SMPS_Track.Transpose(a5),d5	; Add track transposition
     if SMPS_Asserts
 	; Crash upon encountering out-of-bound notes
@@ -395,6 +410,21 @@ SetDuration:
 ; End of function SetDuration
 
 ; ===========================================================================
+; S3's Z80 silences an FM rest but keeps the last pitch. A following
+; duration-only byte then keys that pitch again. Mini-Boss (Sonic 3)
+; writes the opening FM2 bass that way (nRst,$03,$05): the $05 is the
+; note that was missing because the rest cleared the pitch.
+; SFX, and any song whose header byte 5 is clear, still drop the pitch.
+FMSetRest:
+	tst.b	SMPS_RAM.variables.v_s3_fm_rest(a6)
+	beq.w	TrackSetRest
+	move.l	a5,d5
+	sub.l	a6,d5
+	cmpi.w	#SMPS_RAM.v_music_fm_tracks_end,d5
+	bhs.w	TrackSetRest
+	bset	#1,SMPS_Track.PlaybackControl(a5)	; Set 'track at rest' bit
+	rts
+
 ; loc_71D58:
 TrackSetRest:
 	bset	#1,SMPS_Track.PlaybackControl(a5)	; Set 'track at rest' bit
@@ -1106,6 +1136,12 @@ Sound_PlayBGM:
 	bclr	#f_1up_playing,SMPS_RAM.variables.bitfield2(a6)
 ; loc_7202C:
 .bgm_loadMusic:
+	clr.w	SMPS_RAM.variables.v_tempo_speedup(a6)	; New song plays at its own tempo
+	; Reset Mega PCM's pan shadow to centre. Track RAM is already set to $C0
+	; below, but Mega PCM keeps a separate pan so it can restore music after
+	; a DAC SFX. Without this, a song that never sends its own pan command
+	; keeps the previous song's left- or right-only DAC pan.
+	MPCM_setPan	#$C0
 
 	if MSUMode
 	; If CDA is playing, stop it
@@ -1130,6 +1166,8 @@ Sound_PlayBGM:
 
 .nopalmode:
 	movea.l	d1,a4			; a4 now points to (uncompressed) song data
+	move.b	5(a4),SMPS_RAM.variables.v_s3_fm_rest(a6)
+	andi.b	#1,SMPS_RAM.variables.v_s3_fm_rest(a6)
 	move.w	(a4),d2			; Load voice pointer
     if SMPS_EnableUniversalVoiceBank
 	bne.s	.doesNotUseUniVoiceBank
@@ -1148,8 +1186,12 @@ Sound_PlayBGM:
 ; loc_72068:
 .nospeedshoes:
 	move.b	d0,SMPS_RAM.variables.v_main_tempo(a6)
+    if SMPS_DelayFirstFrame
+	move.b	d0,SMPS_RAM.variables.v_main_tempo_timeout(a6)	; Start the counter at the tempo, as the Z80 driver does
+    else
 	moveq	#0,d1
 	move.b	d1,SMPS_RAM.variables.v_main_tempo_timeout(a6)	; Clownacy | Cleared to avoid unintended overflow on first frame of playback
+    endif
 	move.b	#5,SMPS_RAM.variables.v_pal_audio_countdown(a6)	; Clownacy | "reset PAL update tick to 5 (update immediately)"
 	movea.l	a4,a3
 
@@ -1163,6 +1205,15 @@ Sound_PlayBGM:
 	moveq	#0,d7			; Clownacy | Hey, look! It's the 'moveq	#0,d7' that the other Play_X's were missing!
 	move.b	2+0(a3),d7		; Load number of FM+DAC tracks
 	beq.w	.bgm_fmdone		; Branch if zero
+    if ~~SMPS_EnableFM6
+	moveq	#0,d3
+	cmpi.b	#6,d7			; DAC + FM1-FM5. Anything past that is FM6
+	bls.s	.fmcount_ok
+	move.b	d7,d3
+	subi.b	#6,d3			; Number of FM6 headers to skip
+	moveq	#6,d7
+.fmcount_ok:
+    endif
 	subq.b	#1,d7
 	move.b	#$C0,d1			; Default AMS+FMS+Panning
 	lea	SMPS_RAM.v_music_fmdac_tracks(a6),a1
@@ -1184,6 +1235,15 @@ Sound_PlayBGM:
 	move.l	d2,SMPS_Track.VoicePtr(a1)		; Load voice pointer
 	adda.w	d6,a1
 	dbf	d7,.bmg_fmloadloop
+    if ~~SMPS_EnableFM6
+	tst.b	d3
+	beq.s	.no_fm6_header
+.skip_fm6_header:
+	addq.w	#4,a4			; Pointer, transpose, and volume
+	subq.b	#1,d3
+	bne.s	.skip_fm6_header
+.no_fm6_header:
+    endif
 ; loc_72114:
 .bgm_fmdone:
 	; Mark *both* DAC and FM6 as overridden, so they properly configure the YM2612 when given the chance to
@@ -1197,6 +1257,9 @@ Sound_PlayBGM:
 	lea	SMPS_RAM.v_music_psg_tracks(a6),a1
 ; loc_72126:
 .bgm_psgloadloop:
+	; Header byte 5 is 1 for Sonic 3 / S&K / S3D songs. PSG tracks do not use
+	; the FM voice pointer, so keep that mode in an otherwise unused byte.
+	move.b	5(a3),SMPS_Track.VoicePtr+1(a1)
 	bset	#7,SMPS_Track.PlaybackControl(a1)	; Initial playback control: set 'track playing' bit
 	move.b	d4,SMPS_Track.TempoDivider(a1)
 	move.b	d6,SMPS_Track.StackPointer(a1)		; Set "gosub" (coord flag F8h) stack init value
@@ -2109,6 +2172,21 @@ InitMusicPlayback:
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
 ; sub_7260C:
+; zTempoSpeedup from the Z80 driver. The value is not a tempo: the driver
+; counts it down twice a frame (the Z80 check runs after both SFX and music),
+; and an extra music update runs each time the count expires. The song's own
+; tempo is left alone. Special Stage uses $20, $18, $10, then $08.
+TempoSpeedup:
+	move.b	SMPS_RAM.variables.v_tempo_speedup(a6),d0
+	beq.s	.ret
+	subq.b	#2,SMPS_RAM.variables.v_tempo_speedup_timeout(a6)
+	bls.s	.again				; expired, or the subtract borrowed
+.ret:
+	rts
+.again:
+	move.b	d0,SMPS_RAM.variables.v_tempo_speedup_timeout(a6)
+	bra.w	UpdateMusic
+
 TempoWait:	; Clownacy | Ported straight from S3K's Z80 driver
 	move.b	SMPS_RAM.variables.v_main_tempo(a6),d0		; Get current tempo value
 	add.b	d0,SMPS_RAM.variables.v_main_tempo_timeout(a6)
@@ -2255,6 +2333,10 @@ DoFadeIn:
 FMNoteOn:
 	btst	#2,SMPS_Track.PlaybackControl(a5)	; Is track being overridden?
 	bne.s	locret_726FC				; Return if so
+    if ~~SMPS_EnableFM6
+	cmpi.b	#6,SMPS_Track.VoiceControl(a5)		; FM6 is disabled: leave the channel to DAC
+	beq.s	locret_726FC
+    endif
 	; If this is FM6, then disable DAC so FM6 can play
 	cmpi.b	#6,SMPS_Track.VoiceControl(a5)		; If this FM6?
 	bne.s	.do_not_disable_dac			; If not, branch
@@ -2415,6 +2497,9 @@ PSGUpdateTrack:
 
 ; sub_72878:
 PSGDoNext:
+	; Remember whether this channel was already resting. A tied note is
+	; decoded after this bit is cleared, and Sonic 3 needs the old state.
+	move.b	SMPS_Track.PlaybackControl(a5),SMPS_Track.VoicePtr+2(a5)
 	bclr	#1,SMPS_Track.PlaybackControl(a5)	; Clear 'track at rest' bit
 	movea.l	SMPS_Track.DataPointer(a5),a4	; Get track data pointer
 ; loc_72880:
@@ -2428,6 +2513,16 @@ PSGDoNext:
 ; ===========================================================================
 ; loc_72890:
 .gotnote:
+	; Sonic 3 stays silent when a tie follows an envelope note-off. Clearing
+	; the rest here retriggers the PSG, which holds HCZ2's noise channel.
+	tst.b	SMPS_Track.VoicePtr+1(a5)
+	beq.s	.nativeRestReady
+	btst	#4,SMPS_Track.PlaybackControl(a5)
+	beq.s	.nativeRestReady
+	btst	#1,SMPS_Track.VoicePtr+2(a5)
+	beq.s	.nativeRestReady
+	bset	#1,SMPS_Track.PlaybackControl(a5)
+.nativeRestReady:
 	tst.b	d5			; Is it a note?
     if SMPS_Asserts
 	; Crash upon detecting note-rest-duration-duration behaviour
@@ -2483,7 +2578,13 @@ PSGSetFreq:
 ; loc_728CA:
 .restpsg:
 	bset	#1,SMPS_Track.PlaybackControl(a5)	; Set 'track at rest' bit
+	; Sonic 3 keeps the last PSG frequency across a rest. The next
+	; duration-only event plays it again, including fixed noise at frequency 0.
+	; S1/S2 songs still invalidate the frequency so a bare duration stays silent.
+	tst.b	SMPS_Track.VoicePtr+1(a5)
+	bne.s	.nativeRestFrequency
 	move.w	#-1,SMPS_Track.Freq(a5)			; Invalidate note frequency
+.nativeRestFrequency:
 	; Clownacy | Sonic 2's driver doesn't continue to FinishTrackUpdate
 	bra.w	PSGNoteOff
 ; End of function PSGSetFreq
@@ -2582,6 +2683,13 @@ PSGDoVolFX_Loop:
 
 ; sub_7296A:
 SetPSGVolume:
+	; A tie on a Sonic 3 PSG channel must not write volume. Doing so
+	; releases the envelope's silence and the noise note keeps sounding.
+	tst.b	SMPS_Track.VoicePtr+1(a5)
+	beq.s	.nativeVolumeReady
+	btst	#4,SMPS_Track.PlaybackControl(a5)
+	bne.s	locret_7298A
+.nativeVolumeReady:
 	btst	#1,SMPS_Track.PlaybackControl(a5)	; Is track at rest?
 	bne.s	locret_7298A				; Return if so
 	btst	#2,SMPS_Track.PlaybackControl(a5)	; Is SFX overriding?
@@ -2624,7 +2732,7 @@ PSGCheckNoteFill:
 	; but for the sake of forwards compatibility, it's here
 VolEnvJump2Idx:
 	move.b	1(a0,d1.w),SMPS_Track.VolEnvIndex(a5)	; Change flutter index to the byte following the flag
-	bra.s	PSGDoVolFX_Loop
+	bra.w	PSGDoVolFX_Loop
 
 ; ===========================================================================
 

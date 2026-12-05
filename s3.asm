@@ -27,6 +27,12 @@ OptimiseStopZ80	= 2	; if 1, remove stopZ80 and startZ80, if 2, use only for cont
 FixBugs = 1
 ; If 1, fixes multiple bugs within the game
 
+AlwaysEnableCheats = 0
+; If 1, the level-select and debug cheats are on from the title screen.
+; The title menu has a third option: highlight it and press Start to open
+; the level select. Hold A and press Start to open it from either choice.
+; Debug mode is available in a level (hold A at level start, or press B).
+
 ;Size_of_Snd_driver_guess = $1300
 ;Size_of_Snd_driver2_guess = $843
 ;Size_of_Snd_Bank1 = $E60
@@ -4889,11 +4895,12 @@ loc_384E:
 		move.l	#Obj_TitleTailsPlane,(Dynamic_object_RAM+(object_size*3)).w		; Load all applicable title objects
 		moveq	#PLCID_00,d0
 		bsr.w	Load_PLC_2
-	if 0
+	if AlwaysEnableCheats
 		; Sonic 2 Beta 4 reveals that these were the original instructions.
 		; The original source code may have been able to produce debug builds with this enabled.
 		move.w	#$101,(Level_select_flag).w
 		move.w	#$101,(Debug_mode_flag).w
+		move.w	#$101,(Debug_cheat_flag).w
 	else
 		nop
 		nop
@@ -4934,6 +4941,12 @@ loc_38D8:
 		bsr.w	Play_Music			; Fade out the title screen music
 		moveq	#0,d0
 		move.b	(Title_screen_option).w,d0		; Selection is stored here
+		tst.b	(Level_select_flag).w
+		beq.s	.menu
+		btst	#button_A,(Ctrl_1).w		; Hold A to open the level select
+		bne.s	loc_3970
+.menu:
+		tst.b	d0
 		bne.w	loc_3964
 		move.b	#GameMode_SaveScreen,(Game_mode).w		; Game Mode 4C is the save select
 		rts
@@ -9663,11 +9676,15 @@ loc_7F9A:
 		beq.s	loc_7FCE
 		addi.w	#$400,(Special_stage_rate).w
 
-		; set tempo
-		moveq	#0,d0
+		; Same value retail stores in zTempoSpeedup. The song tempo stays $25;
+		; this countdown makes the driver run an extra music update every
+		; (value/2) frames, so the theme speeds up with the stage.
 		move.b	(Special_stage_rate).w,d0
-		lsr.b	#2,d0	; division by 4
-		move.b	SStage_TempoTable-5(pc,d0.w),(Clone_Driver_RAM+SMPS_RAM.variables.v_main_tempo).w
+		subi.b	#$20,d0
+		neg.b	d0
+		add.b	d0,d0
+		addq.b	#8,d0
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.variables.v_tempo_speedup).w
 
 loc_7FCE:
 		bsr.w	sub_8476
@@ -9681,15 +9698,6 @@ loc_7FCE:
 		bpl.s	loc_7FEE
 		addi.b	#$C,d0
 		bra.s	loc_7FF8
-; ---------------------------------------------------------------------------
-
-SStage_TempoTable:
-
-		; thanks to DarkShamilKhan for this tempo table
-		dc.b $1C	; 5
-		dc.b $12	; 6
-		dc.b $E	; 7
-		dc.b 0	; 8
 ; ---------------------------------------------------------------------------
 
 loc_7FEE:
