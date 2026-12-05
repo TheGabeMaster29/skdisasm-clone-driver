@@ -1212,6 +1212,15 @@ Sound_PlayBGM:
 	moveq	#0,d7			; Clownacy | Hey, look! It's the 'moveq	#0,d7' that the other Play_X's were missing!
 	move.b	2+0(a3),d7		; Load number of FM+DAC tracks
 	beq.w	.bgm_fmdone		; Branch if zero
+    if ~~SMPS_EnableFM6
+	moveq	#0,d3
+	cmpi.b	#6,d7			; DAC + FM1-FM5. Anything past that is FM6
+	bls.s	.fmcount_ok
+	move.b	d7,d3
+	subi.b	#6,d3			; Number of FM6 headers to skip
+	moveq	#6,d7
+.fmcount_ok:
+    endif
 	subq.b	#1,d7
 	move.b	#$C0,d1			; Default AMS+FMS+Panning
 	lea	SMPS_RAM.v_music_fmdac_tracks(a6),a1
@@ -1233,6 +1242,15 @@ Sound_PlayBGM:
 	move.l	d2,SMPS_Track.VoicePtr(a1)		; Load voice pointer
 	adda.w	d6,a1
 	dbf	d7,.bmg_fmloadloop
+    if ~~SMPS_EnableFM6
+	tst.b	d3
+	beq.s	.no_fm6_header
+.skip_fm6_header:
+	addq.w	#4,a4			; Pointer, transpose, and volume
+	subq.b	#1,d3
+	bne.s	.skip_fm6_header
+.no_fm6_header:
+    endif
 ; loc_72114:
 .bgm_fmdone:
 	; Mark *both* DAC and FM6 as overridden, so they properly configure the YM2612 when given the chance to
@@ -2322,6 +2340,10 @@ DoFadeIn:
 FMNoteOn:
 	btst	#2,SMPS_Track.PlaybackControl(a5)	; Is track being overridden?
 	bne.s	locret_726FC				; Return if so
+    if ~~SMPS_EnableFM6
+	cmpi.b	#6,SMPS_Track.VoiceControl(a5)		; FM6 is disabled: leave the channel to DAC
+	beq.s	locret_726FC
+    endif
 	; If this is FM6, then disable DAC so FM6 can play
 	cmpi.b	#6,SMPS_Track.VoiceControl(a5)		; If this FM6?
 	bne.s	.do_not_disable_dac			; If not, branch
