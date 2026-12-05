@@ -1619,11 +1619,12 @@ Sound_PlaySFX:
 	bmi.s	.sfxpsginitdone			; Branch if yes
 	move.b	#$C0,SMPS_Track.AMSFMSPan(a5)	; AMS/FMS/Panning
 	move.l	d1,SMPS_Track.VoicePtr(a5)	; Voice pointer
-	; Blue Sphere replaces a note that is already sounding on FM5. Sonic 3
-	; keys that channel off and waits a tick, so the chirp attacks from
-	; silence. Doing that for every FM effect holds off the attack. Ring
-	; drop and the bumper are short hits (the first notes are 2 and 3
-	; ticks), and they need to strike on this tick.
+	; Only the Blue Sphere chirp waits. It replaces a note already sounding
+	; on FM5, and Sonic 3 lets that note release before the chirp attacks.
+	; Every other FM effect strikes on this tick. The short hits need that:
+	; ring drop opens on a 2-tick note and the bumper's low hit is 3 ticks,
+	; and the same is true of the other effects whose first note is only a
+	; few ticks. Holding those off cuts the attack.
 	move.l	a3,d0
 	andi.l	#$FFFFFF,d0			; Drop the priority byte in the pointer
 	cmp.l	#Sound72,d0			; sfx_BlueSphere
