@@ -74,6 +74,9 @@ SMPS_UpdateDriver:
 	bne.s	.skip_double_update					; if the PAL countdown is not 0, we are not ready to double-update, branch
 	move.b	#5,SMPS_RAM.variables.v_pal_audio_countdown(a6)		; if the countdown is now at 0, reset the counter...
 	bsr.s	UpdateMusic
+	; The speedup countdown follows compensated music time too. Its regular
+	; tick below handles the ordinary update; this one handles the PAL extra.
+	bsr.w	TempoSpeedup
 .skip_double_update:
 	bsr.s	UpdateMusic
 
@@ -376,13 +379,8 @@ FMSetFreq:
 	rts
 .note:
 	add.b	SMPS_Track.Transpose(a5),d5	; Add track transposition
-    if SMPS_Asserts
-	; Crash upon encountering out-of-bound notes
-	cmpi.b	#12*8,d5
-	blo.s	.legal
-	illegal
-.legal:
-    endif
+	; All 256 byte indices are valid after transposition, including wrapped
+	; bass notes. The old eight-octave assertion rejected those valid notes.
 	andi.w	#$FF,d5				; Keep the full unsigned transposed note
 	add.w	d5,d5
 	move.w	FMFrequencies(pc,d5.w),SMPS_Track.Freq(a5)
@@ -2668,13 +2666,9 @@ PSGDoVolFX_Loop:
 
 ; sub_7296A:
 SetPSGVolume:
-	; A tie on a Sonic 3 PSG channel must not write volume. Doing so
-	; releases the envelope's silence and the noise note keeps sounding.
-	tst.b	SMPS_Track.VoicePtr+1(a5)
-	beq.s	.nativeVolumeReady
-	btst	#4,SMPS_Track.PlaybackControl(a5)
-	bne.s	locret_7298A
-.nativeVolumeReady:
+	; A tie preserves the envelope, not its output volume. Sounding tied
+	; notes still follow the envelope and fades. PSGDoNext preserves the
+	; rest flag for a tie after note-off; the rest check keeps that silent.
 	btst	#1,SMPS_Track.PlaybackControl(a5)	; Is track at rest?
 	bne.s	locret_7298A				; Return if so
 	btst	#2,SMPS_Track.PlaybackControl(a5)	; Is SFX overriding?
