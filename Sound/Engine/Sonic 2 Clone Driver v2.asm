@@ -1598,6 +1598,13 @@ Sound_PlaySFX:
 	bmi.s	.sfxpsginitdone			; Branch if yes
 	move.b	#$C0,SMPS_Track.AMSFMSPan(a5)	; AMS/FMS/Panning
 	move.l	d1,SMPS_Track.VoicePtr(a5)	; Voice pointer
+	; Sonic 3 accepts the sound, keys the old note off, and does not play
+	; the new note until the next tick. The initial timeout is 1 there
+	; because that tick has already run. Here the queue is handled first,
+	; so this same call would otherwise start the note immediately and the
+	; attack would open on the music envelope still held by FM5.
+	move.b	#2,SMPS_Track.DurationTimeout(a5)
+	bsr.w	ReleaseFMForSFX
 ; loc_722A8:
 .sfxpsginitdone:
 	dbf	d7,.sfx_loadloop
@@ -1981,6 +1988,22 @@ DoFadeOut:
 
 
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
+
+; Key off the FM channel an SFX is about to take, and clear SSG-EG.
+; Sonic 3 does both when the sound is accepted (zKeyOffIfActive,
+; zFMClearSSGEGOps). A stuck SSG-EG makes this voice buzz, and keying the
+; new note on before the old one has released makes the attack punchier.
+ReleaseFMForSFX:
+	bsr.w	SendFMNoteOff
+	move.w	#$90,d3				; SSG-EG operator 1
+	moveq	#0,d1
+	moveq	#4-1,d4
+.op:
+	move.b	d3,d0
+	bsr.w	WriteFMIorII
+	addq.b	#4,d3				; Operators 2, 3, 4
+	dbf	d4,.op
+	rts
 
 FMSilenceChannel:
 	moveq	#$40,d3	; Total level
