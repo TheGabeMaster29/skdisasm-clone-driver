@@ -44,6 +44,7 @@ nMaxPSG2			EQU nB6
 
 	include "Sound/SMPS2ASM - PSG Volume Envelope Equates.asm"
 	include "Sound/SMPS2ASM - DAC Sample Equates.asm"
+	include "Sound/DAC_Remap.asm"
     if SMPS_EnablePWM
 	include "Sound/SMPS2ASM - PWM Sample Equates.asm"
     endif
@@ -416,6 +417,23 @@ smpsModOn macro type
 ; F2 - End of channel
 smpsStop macro
 	dc.b	$FF,$10
+	endm
+
+; Sonic 3 spindash charge. No parameter byte. SMPS_SpindashChargeMode.
+smpsSpindashRev macro
+	if SMPS_EnableSpinDashSFX
+		dc.b	$FF,$24
+	else
+		fatal "Go set SMPS_EnableSpinDashSFX to 1."
+	endif
+	endm
+
+smpsResetSpindashRev macro
+	if SMPS_EnableSpinDashSFX
+		dc.b	$FF,$25
+	else
+		fatal "Go set SMPS_EnableSpinDashSFX to 1."
+	endif
 	endm
 
 ; F3xx - PSG waveform to xx

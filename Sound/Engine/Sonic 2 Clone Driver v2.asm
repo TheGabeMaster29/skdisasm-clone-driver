@@ -124,9 +124,10 @@ SMPS_UpdateDriver:
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
 UpdateMusic:
-    if SMPS_DelayFirstFrame
+	tst.b	SMPS_RAM.v_smps_delay_frame(a6)
+	beq.s	.no_early_tempo
 	bsr.w	TempoWait
-    endif
+.no_early_tempo:
 	lea	SMPS_RAM.v_music_dac_track(a6),a5
 	tst.b	SMPS_Track.PlaybackControl(a5)		; Is DAC track playing?
 	bpl.s	.dacdone				; Branch if not
@@ -168,14 +169,12 @@ UpdateMusic:
 	dbf	d7,.bgmpwmloop
     endif
 
-    if SMPS_DelayFirstFrame
-	rts
-    else
-	; This has been moved to after the UpdateTrack calls to prevent
-	; tracks being delayed on their first frame of playback, causing
-	; hanging notes.
+	tst.b	SMPS_RAM.v_smps_delay_frame(a6)
+	bne.s	.delayed
+	; Tempo after the notes. The first note is not held an extra frame.
 	bra.w	TempoWait
-    endif
+.delayed:
+	rts
 ; End of function UpdateMusic
 
 
@@ -246,6 +245,13 @@ DACUpdateSample:
 	bset	#6,SMPS_RAM.v_music_fm6_track.PlaybackControl(a6)	; Mark FM6 track as overridden
 .notoverriden:
 
+	; SavedDAC is the Mega PCM sample ID chosen for this drum in Sound/DAC_Remap.asm.
+    if SoundOptionsMenu_Enable
+	; DAC_ApplyKit reads the menu's kit and may replace d2.
+	; It does not talk to the Z80, so a sample already streaming
+	; keeps playing until this new hit replaces it.
+	jsr	(DAC_ApplyKit).l
+    endif
 	MPCM_play d2
 
     if SMPS_SoundTest
@@ -294,13 +300,14 @@ FMUpdateTrack:
 	bne.s	.locret
 	bsr.w	DoModulation
 	bsr.w	FMPrepareNote	; 'bsr' is necessary in case this function alters the stack pointer
-    if SMPS_Z80NoAttack
+	tst.b	SMPS_RAM.v_smps_no_attack(a6)
+	beq.s	.do_keyon
 	; SMPS Z80 does not key on for smpsNoAttack. The pitch is updated above,
 	; so a note that is already sounding glides, but a channel that was silent
 	; (drowning FM3, or a held note released by an SFX) stays silent.
 	btst	#4,SMPS_Track.PlaybackControl(a5)
 	bne.s	.locret
-    endif
+.do_keyon:
 	bra.w	FMNoteOn
 ; ===========================================================================
 ; loc_71CE0:
@@ -868,6 +875,16 @@ CycleSoundQueue:
 	add.w	d0,d0
 	move.b	(a0,d0.w),d2		; Get sound priority
 
+    if SMPS_EnableSpinDashSFX
+	; Retail Sonic 3 has no SFX priority table. The charge always restarts
+	; and does not take the priority slot, so the next effect can still play.
+	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
+	bne.s	.spindash_use_priority
+	cmpi.w	#SndID_SpindashRev,d7
+	beq.s	.skip_priority
+.spindash_use_priority:
+    endif
+
 	cmp.b	SMPS_RAM.variables.v_sndprio(a6),d2
 	blo.s	.next_queue
 
@@ -1220,12 +1237,13 @@ Sound_PlayBGM:
 ; loc_72068:
 .nospeedshoes:
 	move.b	d0,SMPS_RAM.variables.v_main_tempo(a6)
-    if SMPS_DelayFirstFrame
+	tst.b	SMPS_RAM.v_smps_delay_frame(a6)
+	beq.s	.tempo_at_zero
 	move.b	d0,SMPS_RAM.variables.v_main_tempo_timeout(a6)	; Start the counter at the tempo, as the Z80 driver does
-    else
-	moveq	#0,d1
-	move.b	d1,SMPS_RAM.variables.v_main_tempo_timeout(a6)	; Clownacy | Cleared to avoid unintended overflow on first frame of playback
-    endif
+	bra.s	.tempo_set
+.tempo_at_zero:
+	clr.b	SMPS_RAM.variables.v_main_tempo_timeout(a6)	; First note is not held an extra frame
+.tempo_set:
 	move.b	#5,SMPS_RAM.variables.v_pal_audio_countdown(a6)	; Clownacy | "reset PAL update tick to 5 (update immediately)"
 	movea.l	a4,a3
 
@@ -1239,15 +1257,15 @@ Sound_PlayBGM:
 	moveq	#0,d7			; Clownacy | Hey, look! It's the 'moveq	#0,d7' that the other Play_X's were missing!
 	move.b	2+0(a3),d7		; Load number of FM+DAC tracks
 	beq.w	.bgm_fmdone		; Branch if zero
-    if ~~SMPS_EnableFM6
 	moveq	#0,d3
+	tst.b	SMPS_RAM.v_smps_enable_fm6(a6)
+	bne.s	.fmcount_ok
 	cmpi.b	#6,d7			; DAC + FM1-FM5. Anything past that is FM6
 	bls.s	.fmcount_ok
 	move.b	d7,d3
 	subi.b	#6,d3			; Number of FM6 headers to skip
 	moveq	#6,d7
 .fmcount_ok:
-    endif
 	subq.b	#1,d7
 	move.b	#$C0,d1			; Default AMS+FMS+Panning
 	lea	SMPS_RAM.v_music_fmdac_tracks(a6),a1
@@ -1269,7 +1287,6 @@ Sound_PlayBGM:
 	move.l	d2,SMPS_Track.VoicePtr(a1)		; Load voice pointer
 	adda.w	d6,a1
 	dbf	d7,.bmg_fmloadloop
-    if ~~SMPS_EnableFM6
 	tst.b	d3
 	beq.s	.no_fm6_header
 .skip_fm6_header:
@@ -1277,7 +1294,6 @@ Sound_PlayBGM:
 	subq.b	#1,d3
 	bne.s	.skip_fm6_header
 .no_fm6_header:
-    endif
 ; loc_72114:
 .bgm_fmdone:
 	; Mark *both* DAC and FM6 as overridden, so they properly configure the YM2612 when given the chance to
@@ -1454,6 +1470,8 @@ PlaySFX_Gloop:
 
     if SMPS_EnableSpinDashSFX
 PlaySFX_SpinDashRev:
+	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
+	beq.s	.s3_charge
 	move.b	SMPS_RAM.v_spindash_pitch(a6),d0	; Store extra frequency
 	tst.b	SMPS_RAM.v_spindash_timer(a6)		; Is the Spin Dash timer active?
 	bne.s	.sfx_timeractive			; If it is, branch
@@ -1468,6 +1486,12 @@ PlaySFX_SpinDashRev:
 .sfx_limitreached:
 	bset	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)	; Set flag
 	move.b	#60,SMPS_RAM.v_spindash_timer(a6)		; Set timer
+	bra.s	Sound_PlaySFX.play_sfx
+
+.s3_charge:
+	; Retail S3 does not bump the pitch here. The track's smpsSpindashRev
+	; does, and replaying the charge must not clear the counter.
+	bset	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)
 	bra.s	Sound_PlaySFX.play_sfx
     endif
 
@@ -1502,6 +1526,22 @@ Sound_PlaySFX:
     endif
 
 .play_sfx:
+
+    if SMPS_EnableSpinDashSFX
+	; Sonic 3 clears the rev for every normal SFX except the charge itself.
+	; Continuous SFX are not normal: zPlaySound_Normal is skipped for them.
+	; Sonic 2 leaves the counter to the 60-frame timer instead.
+	btst	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)
+	bne.s	.spindash_rev_kept
+	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
+	bne.s	.spindash_rev_kept
+    if SMPS_EnableContSFX
+	cmpi.w	#SMPS_First_ContSFX,d7
+	bhs.s	.spindash_rev_kept
+    endif
+	clr.b	SMPS_RAM.v_spindash_pitch(a6)
+.spindash_rev_kept:
+    endif
 
     if SMPS_EnableContSFX
 	cmpi.w	#SMPS_First_ContSFX,d7		; Is this a continuous SFX?
@@ -1538,6 +1578,14 @@ Sound_PlaySFX:
 	add.w	d7,d7
 	lea	(SoundIndex).l,a0
 	movea.l	(a0,d7.w),a3		; SFX data pointer
+    if SMPS_EnableSpinDashSFX
+	btst	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)
+	beq.s	.spindash_track_ready
+	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
+	bne.s	.spindash_track_ready
+	lea	(SpindashCharge_S3).l,a3
+.spindash_track_ready:
+    endif
 	movea.l	a3,a1
 	move.w	(a1)+,d1		; Voice pointer
     if SMPS_EnableUniversalVoiceBank
@@ -1634,6 +1682,8 @@ Sound_PlaySFX:
     if SMPS_EnableSpinDashSFX
 	btst	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)	; Is the Spin Dash sound playing?
 	beq.s	.notspindash					; If not, branch
+	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
+	beq.s	.notspindash					; S3 applies the rev inside the track
 	move.b	SMPS_RAM.v_spindash_pitch(a6),d0
 	add.b	d0,SMPS_Track.Transpose(a5)
 .notspindash:
@@ -1665,6 +1715,19 @@ Sound_PlaySFX:
 	bra.s	.sfx_channel_ready
 .sfx_cut_channel:
 	; d1 is the voice pointer for every channel of this SFX.
+    if SMPS_EnableSpinDashSFX
+	; Sonic 3's SFX init only keys the channel off (zKeyOffIfActive). It does
+	; not zero total level first. Mashing the charge therefore chops the note
+	; that is still ringing, then the new attack starts. The Clone / S2 path
+	; below mutes total level before the key off, which swallows that chop.
+	btst	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)
+	beq.s	.sfx_mute_channel
+	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
+	bne.s	.sfx_mute_channel
+	bsr.w	ReleaseFMForSFX			; Key off and clear SSG-EG. d1 is kept.
+	bra.s	.sfx_channel_ready
+.sfx_mute_channel:
+    endif
 	move.l	d1,-(sp)
 	bsr.w	FMSilenceChannel		; TL mute, max release, key off
 	bsr.w	ReleaseFMForSFX			; SSG-EG off (key off again is harmless)
@@ -2466,10 +2529,11 @@ DoFadeIn:
 FMNoteOn:
 	btst	#2,SMPS_Track.PlaybackControl(a5)	; Is track being overridden?
 	bne.s	locret_726FC				; Return if so
-    if ~~SMPS_EnableFM6
+	tst.b	SMPS_RAM.v_smps_enable_fm6(a6)
+	bne.s	.fm6_allowed
 	cmpi.b	#6,SMPS_Track.VoiceControl(a5)		; FM6 is disabled: leave the channel to DAC
 	beq.s	locret_726FC
-    endif
+.fm6_allowed:
 	; If this is FM6, then disable DAC so FM6 can play
 	cmpi.b	#6,SMPS_Track.VoiceControl(a5)		; If this FM6?
 	bne.s	.do_not_disable_dac			; If not, branch
@@ -3110,6 +3174,29 @@ coordflagLookup:
 ; ===========================================================================
 	dc.w	cfSetModulation-coordflagLookup		; $FF, $22	Clownacy | Brand new
 ; ===========================================================================
+    if SMPS_EnableSpinDashSFX
+	dc.w	locret_72AEA-coordflagLookup		; $FF, $23	unused (smpsPSGDrumAlterVol)
+	dc.w	cfSpindashRev-coordflagLookup		; $FF, $24	Sonic 3 spindash charge
+	dc.w	cfResetSpindashRev-coordflagLookup	; $FF, $25
+    endif
+; ===========================================================================
+    if SMPS_EnableSpinDashSFX
+; Retail cfSpindashRev. The stored rev is added to the track transpose, then
+; the rev climbs by one unless that sum is exactly $10.
+cfSpindashRev:
+	move.b	SMPS_RAM.v_spindash_pitch(a6),d0
+	add.b	d0,SMPS_Track.Transpose(a5)
+	cmpi.b	#$10,SMPS_Track.Transpose(a5)
+	beq.s	.rev_capped
+	addq.b	#1,SMPS_RAM.v_spindash_pitch(a6)
+.rev_capped:
+	rts
+; Retail cfResetSpindashRev. The charge track calls this as it plays out.
+cfResetSpindashRev:
+	clr.b	SMPS_RAM.v_spindash_pitch(a6)
+	rts
+    endif
+; ===========================================================================
 ; loc_72ACC:
 cfPanningAMSFMS:
 	move.b	(a4)+,d1				; New AMS/FMS/panning value
@@ -3737,7 +3824,15 @@ cfSilenceStopTrack:
 ; Has one parameter, the index (1-based) of the DAC sample to play. (TODO - Wait, these are meant to be 1-based?)
 ;
 cfPlayDACSample:
-	MPCM_play (a4)+
+	; Parameter is the Mega PCM sample ID chosen in Sound/DAC_Remap.asm.
+	; This is a new hit requested by the song. With the Sound Options
+	; menu on, the kit applies here. Changing the kit elsewhere does
+	; not call this. With the menu off, the remap ID is sent as it is.
+	move.b	(a4)+,d2
+    if SoundOptionsMenu_Enable
+	jsr	(DAC_ApplyKit).l
+    endif
+	MPCM_play d2
 	rts
 ; ===========================================================================
 ; Plays another song or SFX.
@@ -3867,6 +3962,56 @@ UniVoiceBank:	include "Sound/FM Universal Voice Bank.asm"
 ; PSG volume envelopes 'include's and pointers
 ; ---------------------------------------------------------------------------
 	include "Sound/PSG Volume Envelopes.asm"
+
+    if SMPS_EnableSpinDashSFX
+spindashChargeSavedDriver set SourceDriver
+	even
+; Retail Sonic 3 / S&K spindash charge. SMPS_SpindashChargeMode picks this
+; instead of the Clone Driver / Sonic 2 rev in the sound index.
+SpindashCharge_S3:
+	smpsHeaderStartSong 3
+	smpsHeaderVoice     SpindashCharge_S3_Voices
+	smpsHeaderTempoSFX  $01
+	smpsHeaderChanSFX   $01
+
+	smpsHeaderSFXChannel cFM5, SpindashCharge_S3_FM5, $00, $00
+
+SpindashCharge_S3_FM5:
+	smpsSpindashRev
+	smpsSetvoice        $00
+	smpsModSet          $01, $01, $1A, $01
+	dc.b	nC5, $18, smpsNoAttack
+	smpsModSet          $00, $00, $00, $00
+	dc.b	$02
+
+SpindashCharge_S3_Loop:
+	dc.b	smpsNoAttack, $02
+	smpsFMAlterVol      $02
+	smpsLoop            $00, $18, SpindashCharge_S3_Loop
+	smpsResetSpindashRev
+	smpsStop
+
+SpindashCharge_S3_Voices:
+;	Voice $00
+;	$34
+;	$00, $0C, $03, $09, 	$9F, $8F, $8C, $D5, 	$00, $00, $00, $00
+;	$00, $00, $00, $00, 	$0F, $0F, $0F, $0F, 	$00, $80, $1C, $80
+	smpsVcAlgorithm     $04
+	smpsVcFeedback      $06
+	smpsVcUnusedBits    $00
+	smpsVcDetune        $00, $00, $00, $00
+	smpsVcCoarseFreq    $09, $03, $0C, $00
+	smpsVcRateScale     $03, $02, $02, $02
+	smpsVcAttackRate    $15, $0C, $0F, $1F
+	smpsVcAmpMod        $00, $00, $00, $00
+	smpsVcDecayRate1    $00, $00, $00, $00
+	smpsVcDecayRate2    $00, $00, $00, $00
+	smpsVcDecayLevel    $00, $00, $00, $00
+	smpsVcReleaseRate   $0F, $0F, $0F, $0F
+	smpsVcTotalLevel    $00, $1C, $00, $00
+	even
+SourceDriver set spindashChargeSavedDriver
+    endif
 
 	dc.b	$43,$6C,$6F,$77,$6E,$61,$63,$79
 	even

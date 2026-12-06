@@ -270,8 +270,22 @@ SRAM_S3game_backup	ds.w SRAM_S3game_size	; $34 bytes
 SRAM_SKgame	ds.w SRAM_SKgame_size	; $54 bytes
 	ds.w 2	; unused
 SRAM_SKgame_backup	ds.w SRAM_SKgame_size	; $54 bytes
-	ds.w $15	; unused
+	ds.w 4	; unused
+; Driver options. Odd bytes only, outside the retail save blocks.
+; The sound test id is not stored here. movep.w writes two odd bytes
+; two addresses apart, so each field is two words of address space.
+; The block stays inside the old unused tail, so SRAM_end does not move.
+SRAM_driver_magic	ds.w 2			; $534F once the block has been written
+SRAM_driver_kit		ds.w 2			; low byte is the drum kit id
+SRAM_driver_charge	ds.w 2			; low byte is the spindash charge mode
+SRAM_driver_noattack	ds.w 2			; low byte is Z80 no-attack (0 off, 1 on)
+SRAM_driver_delay	ds.w 2			; low byte is delay-first-frame
+SRAM_driver_fm6		ds.w 2			; low byte is FM6 enable
+	ds.w 5	; unused
 SRAM_end	=		*
+	if SRAM_end<>$2003FF
+		fatal "SRAM_end moved; the driver-option words must stay inside the old unused tail"
+	endif
 	dephase
 
 ; M68K RAM addresses
@@ -942,8 +956,10 @@ Level_select_repeat		ds.w 1			; delay counter for repeating the button press. Al
 Level_select_option		ds.w 1			; the current selected option in the level select
 Sound_test_sound		ds.w 1
 Title_screen_option		ds.b 1
-			ds.b 1				; unused
-_tempFF88		ds.w 1				; this is used in Sonic 3 Alone, but unused in Sonic & Knuckles and Sonic 3 Complete
+DAC_DrumKit			ds.b 1			; live drum kit (DACKit_S3K .. DACKit__Last). Kept across a soft reset; SRAM holds the power-off copy
+_tempFF88		ds.w 1				; S3 Alone phases its own variables here. S&K uses the two bytes below
+Sound_options_cursor :=		_tempFF88		; byte ; selected row in the sound options menu
+Sound_options_source :=		_tempFF88+1		; byte ; 0 title, 1 level select, 2 return to level select without restarting music
 Competition_settings =		*			; both items and game type
 Competition_items		ds.b 1			; 0 = Enabled, FF = Disabled.
 Competition_type		ds.b 1			; 0 = grand prix, 3 = match race, -1 = time attack

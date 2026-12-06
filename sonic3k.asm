@@ -31,6 +31,9 @@ OptimiseStopZ80	= 2	; if 1, remove stopZ80 and startZ80, if 2, use only for cont
 ; Sonic & Knuckles music and SFX.
 SonicDriverVer = 4
 		include "Sound/Definitions.asm"
+; SMPS_SoundOptionsMenu is the Settings.asm switch. This build is the one
+; that includes the menu. Sonic 3 Alone sets the gate to 0 in s3.asm.
+SoundOptionsMenu_Enable = SMPS_SoundOptionsMenu
 ; ---------------------------------------------------------------------------
 ; Assembly options:
 
@@ -46,9 +49,13 @@ FixBugs = 1
 AlwaysEnableCheats = 0
 ; If 1, the level-select and debug cheats are on from the title screen.
 ; The retail title code that would enter them is still dummied out (it returns
-; immediately). With this set, the title menu has a third option: highlight it
-; and press Start to open the level select. Hold A and press Start to open it
-; from either menu choice. Debug mode is available in a level (press B).
+; immediately). When the level select flag is set and SMPS_SoundOptionsMenu
+; is on, the S3 title menu grows two choices past Competition: SOUND, then
+; Sound Test under it. Both lines stay on screen together. SOUND is the
+; left half of the Sound Test button art and opens the driver options menu.
+; With the menu off, that third choice is Sound Test. Hold A and press Start
+; on the S&K title to open level select from either of the first two choices.
+; Debug mode is available in a level (press B).
 
 ;Size_of_Snd_driver_guess = $E00
 ;Size_of_Snd_driver2_guess = $690
@@ -486,6 +493,9 @@ GameMode_CompetitionResults:	gmptr Competition_Results		; $44
 GameMode_SpecialStageResults:	gmptr SpecialStage_Results		; $48
 GameMode_SaveScreen:		gmptr SaveScreen			; $4C
 GameMode_TimeAttackRecords:	gmptr TimeAttack_Records		; $50
+	if SoundOptionsMenu_Enable
+GameMode_SoundOptions:		gmptr SoundOptions			; $54
+	endif
 ; ---------------------------------------------------------------------------
 
 JumpToSegaScreen:
@@ -5354,6 +5364,9 @@ Sega_Screen:
 
 Title_Screen:
 
+	if SoundOptionsMenu_Enable
+		clr.b	(Sound_options_source).w	; a soft reset must not skip the level select music
+	endif
 		moveq	#signextendB(mus_Stop),d0	; mus_FadeOut
 		bsr.w	Play_Music			; Fade music if any is playing
 
@@ -5621,7 +5634,18 @@ loc_4264:
 ; ---------------------------------------------------------------------------
 
 loc_4270:
-		move.b	#GameMode_LevelSelect,(Game_mode).w		; Game Mode 28 is the level select
+	if SoundOptionsMenu_Enable
+		subq.b	#1,d0
+		bne.s	Title_OpenLevelSelect
+		clr.b	(Sound_options_cursor).w
+		clr.b	(Sound_options_source).w	; back out returns through the Sega logo
+		move.b	#GameMode_SoundOptions,(Game_mode).w	; option 2 is SOUND
+		rts
+; ---------------------------------------------------------------------------
+
+Title_OpenLevelSelect:
+	endif
+		move.b	#GameMode_LevelSelect,(Game_mode).w		; Sound Test. With the menu on, this is option 3
 		rts
 ; ---------------------------------------------------------------------------
 
@@ -6127,8 +6151,32 @@ Obj_TitleSelection:
 		move.w	#$140,y_pos(a0)
 		move.l	#Map_TitleScreenText,mappings(a0)
 		move.w	#make_art_tile(ArtTile_Title_Menu,2,1),art_tile(a0)	; Start at $D000 VRAM
+	if SoundOptionsMenu_Enable
+		tst.b	(Level_select_flag).w
+		beq.s	Title_SelectionClamp
+		; Leaving Sound Test or SOUND comes back on 1 PLAYER.
+		; 1 PLAYER and Competition are kept. Sound_test_sound is not touched.
+		move.b	(Title_screen_option).w,d0
+		cmpi.b	#2,d0
+		blo.s	Title_SelectionInitFrame
+		clr.b	(Title_screen_option).w
+		bra.s	Title_SelectionInitFrame
+
+Title_SelectionClamp:
+		andi.b	#1,(Title_screen_option).w
+
+Title_SelectionInitFrame:
+		move.b	(Title_screen_option).w,d0
+		move.b	d0,mapping_frame(a0)
+		cmpi.b	#3,d0
+		blo.s	Title_SelectionInitSet
+		move.b	#4,mapping_frame(a0)		; Sound Test, under SOUND
+
+Title_SelectionInitSet:
+	else
 		andi.b	#1,(Title_screen_option).w
 		move.b	(Title_screen_option).w,mapping_frame(a0)
+	endif
 		move.l	#Obj_TitleSelection_Main,(a0)
 
 Obj_TitleSelection_Main:
@@ -6140,8 +6188,12 @@ Obj_TitleSelection_Main:
 		beq.s	loc_4AAE
 		subq.b	#1,d2
 		bcc.s	loc_4AAE
-		move.b	#2,d2
-		tst.b	(Level_select_flag).w		; If level select is on, maximum choices are 3
+	if SoundOptionsMenu_Enable
+		move.b	#3,d2				; Sound Test, under SOUND
+	else
+		move.b	#2,d2				; Sound Test
+	endif
+		tst.b	(Level_select_flag).w		; flag adds Sound Test, and SOUND when the menu is on
 		bne.s	loc_4AAE
 		move.b	#1,d2
 
@@ -6154,12 +6206,23 @@ loc_4AAE:
 		andi.b	#1,d2
 
 loc_4AC0:
+	if SoundOptionsMenu_Enable
+		cmpi.b	#4,d2
+	else
 		cmpi.b	#3,d2
+	endif
 		blo.s	loc_4AC8
 		moveq	#0,d2
 
 loc_4AC8:
 		move.b	d2,mapping_frame(a0)
+	if SoundOptionsMenu_Enable
+		cmpi.b	#3,d2
+		blo.s	Title_SelectionFrame
+		move.b	#4,mapping_frame(a0)		; Sound Test highlighted, SOUND above it
+
+Title_SelectionFrame:
+	endif
 		move.b	d2,(Title_screen_option).w
 		andi.b	#3,d0
 		beq.s	loc_4ADE
@@ -9865,6 +9928,10 @@ Pal_WaterKnux:
 ; ---------------------------------------------------------------------------
 
 LevelSelect_S2Options:
+	if SoundOptionsMenu_Enable
+		cmpi.b	#2,(Sound_options_source).w
+		beq.w	LevelSelect_QuickReturn
+	endif
 		clr.w	(Current_zone_and_act).w
 		bsr.w	Pal_FadeToBlack
 		move	#$2700,sr
@@ -9907,6 +9974,7 @@ LevelSelect_S2Options:
 		;bsr.w	Eni_Decomp
 
 		; Remember that plane map we just decompressed? Yeah, we're deleting that
+LevelSelect_BuildNames:
 		lea	(RAM_start).l,a3
 		; S3 only cleared 1600 bytes, to preserve the level icon emblem
 		move.w	#bytesToWcnt($28*$1C*2),d1	; This is the size of your usual decompressed plane map
@@ -9931,7 +9999,11 @@ LevelSelect_S2Options:
 		lea	(LevelSelectText).l,a1
 		lea	(LevSel_MappingOffsets).l,a5
 		moveq	#0,d0
-		move.w	#$11-1,d1		; This is how many entries there are in LevelSelectText
+	if SoundOptionsMenu_Enable
+		move.w	#$12-1,d1		; LevelSelectText, including SOUND OPTIONS
+	else
+		move.w	#$11-1,d1		; LevelSelectText. Sound Test is the last row
+	endif
 
 	.writezone:
 		move.w	(a5)+,d3	; Get relative address in plane map to write to
@@ -9960,10 +10032,18 @@ LevelSelect_S2Options:
 		move.w	#make_art_tile('2',0,0),(a2)	; Write (act) '2'
 		dbf	d1,.writezone
 
+	if SoundOptionsMenu_Enable
+		; Sound test is not the last row anymore. Put its asterisk back
+		; and clear the act number under it. Column $25 is 15 cells
+		; past the row label, which is where the writer leaves '1'/'2'.
+		move.w	#make_art_tile('*',0,0),(RAM_start+planeLocH28($25,$16)).l
+		move.w	#make_art_tile(' ',0,0),(RAM_start+planeLocH28($25,$17)).l
+	else
 		; Assuming the last line was the sound test...
 		move.w	#make_art_tile(' ',0,0),(a2)	; Get rid of (act) '2'
 		lea	-$28*2(a2),a2	; Go back to (act) '1'
 		move.w	#make_art_tile('*',0,0),(a2)	; Replace that with '*'
+	endif
 
 		; Overwrite duplicate LAVA REEF 1/2 with 3/4 (obviously, S3 didn't do this)
 		move.w	#make_art_tile('3',0,0),(RAM_start+planeLocH28($25,4)).l
@@ -9971,16 +10051,34 @@ LevelSelect_S2Options:
 
 		restore
 
-		; Send our built plane map to VRAM
+	if SoundOptionsMenu_Enable
+		; Sound Options is not a zone. Drop the act number beside it.
+		; A raw space outside the level-select codepage is tile $20, which
+		; is the letter C, so clear the cells instead of writing that.
+		clr.w	(RAM_start+planeLocH28($25,$19)).l
+		clr.w	(RAM_start+planeLocH28($25,$1A)).l
+	endif
+
+		; Send our built plane map to VRAM. Mask only this copy so a
+		; return from Sound Options does not stall the sound driver.
+		move	#$2700,sr
 		lea	(RAM_start).l,a1
 		move.l	#vdpComm(VRAM_Plane_A_Name_Table,VRAM,WRITE),d0
 		moveq	#40-1,d1
 		moveq	#28-1,d2
 		jsr	(Plane_Map_To_VRAM).l
+		move	#$2300,sr
 
 		moveq	#palette_line_0,d3
 		bsr.w	LevelSelect_DrawSoundNumber
+	if SoundOptionsMenu_Enable
+		cmpi.b	#2,(Sound_options_source).w
+		bne.s	LevelSelect_FullSetup
+		clr.b	(Sound_options_source).w
+		bra.w	LevelSelect_FadeIn
+	endif
 
+LevelSelect_FullSetup:
 		; in S3, there was some code here for the zone icons, but it was removed in S&K
 		;lea	(RAM_start+($28*$1C*2)).l,a1	; 2240; after the plane map
 		;lea	(MapEni_S2LevSelIcon).l,a0
@@ -10004,8 +10102,18 @@ loc_7BE4:
 		move.l	(a1),(a2)+
 		clr.l	(a1)+
 		dbf	d1,loc_7BE4
+	if SoundOptionsMenu_Enable
+		cmpi.b	#2,(Sound_options_source).w
+		beq.s	LevelSelect_KeepMusic
+	endif
 		moveq	#signextendB(mus_DataSelect),d0
 		jsr	(Play_Music).l
+	if SoundOptionsMenu_Enable
+		bra.s	LevelSelect_MusicDone
+LevelSelect_KeepMusic:
+		clr.b	(Sound_options_source).w	; came back from sound options; leave the track running
+LevelSelect_MusicDone:
+	endif
 		move.w	#(30*60)-1,(Demo_timer).w
 		clr.w	(Competition_mode).w
 		clr.l	(Camera_X_pos).w
@@ -10031,6 +10139,7 @@ loc_7BE4:
 	endif
 		clr.w	(Level_select_cheat_counter).w
 		clr.w	(Debug_mode_cheat_counter).w
+LevelSelect_FadeIn:
 		move.b	#VInt_ID_16,(V_int_routine).w
 		bsr.w	Wait_VSync
 		move.w	(VDP_reg_1_command).w,d0
@@ -10060,6 +10169,10 @@ LevelSelect_Main:	; routine running during level select
 ; ---------------------------------------------------------------------------
 
 LevelSelect_PressStart:
+	if SoundOptionsMenu_Enable
+		cmpi.w	#$21,(Level_select_option).w
+		beq.w	LevelSelect_OpenSoundOptions
+	endif
 		tst.w	(SK_alone_flag).w
 		beq.s	loc_7CA0
 		cmpi.w	#3,(Player_option).w
@@ -10141,11 +10254,30 @@ LS_Level_Order:
 		dc.w $4000	; Special Stage 1
 		dc.w $4001	; Special Stage 2
 		dc.w $FFFF	; Sound Test
+	if SoundOptionsMenu_Enable
+		dc.w $5555	; Sound Options (start opens the menu; it is not a level)
+	endif
 ; ---------------------------------------------------------------------------
 
 LevelSelect_Return:
 		move.b	#GameMode_SegaScreen,(Game_mode).w
 		rts
+; ---------------------------------------------------------------------------
+
+	if SoundOptionsMenu_Enable
+LevelSelect_OpenSoundOptions:
+		clr.b	(Sound_options_cursor).w
+		move.b	#1,(Sound_options_source).w	; back out returns here, and the track keeps playing
+		move.b	#GameMode_SoundOptions,(Game_mode).w
+		rts
+; ---------------------------------------------------------------------------
+; Same font and background are already in VRAM. Rewriting the name table
+; is enough, so the sound driver is not stalled through another art load.
+
+LevelSelect_QuickReturn:
+		jsr	(Pal_FadeToBlack).l
+		bra.w	LevelSelect_BuildNames
+	endif
 ; ---------------------------------------------------------------------------
 
 LevelSelect_CheckKnuckles:
@@ -10250,14 +10382,23 @@ loc_7E74:
 		beq.s	loc_7E94
 		subq.w	#1,d0		; decrease by 1
 		bcc.s	loc_7E94	; >= 0?
-		moveq	#$20,d0		; set to $20
+	if SoundOptionsMenu_Enable
+		moveq	#$21,d0		; set to sound options
+	else
+		moveq	#$20,d0		; set to sound test
+	endif
 
 loc_7E94:
 		btst	#button_down,d1
 		beq.s	loc_7EA4
 		addq.w	#1,d0		; yes, add 1
+	if SoundOptionsMenu_Enable
+		cmpi.w	#$22,d0
+		blo.s	loc_7EA4	; smaller than $22?
+	else
 		cmpi.w	#$21,d0
 		blo.s	loc_7EA4	; smaller than $21?
+	endif
 		moveq	#0,d0		; if not, set to 0
 
 loc_7EA4:
@@ -10267,7 +10408,8 @@ loc_7EA4:
 
 LevSelControls_CheckLR:
 		cmpi.w	#$20,(Level_select_option).w		; are we in the sound test?
-		bne.s	LevSelControls_SwitchSide	; no
+		bne.w	LevSelControls_SwitchSide	; no
+LevSelControls_SoundTest:
 		move.w	(Sound_test_sound).w,d0
 		move.b	(Ctrl_1_pressed).w,d1
 		btst	#button_left,d1
@@ -10291,6 +10433,12 @@ loc_7ED6:
 		andi.b	#$FF,d0
 
 loc_7EE4:
+		btst	#button_B,d1
+		beq.s	loc_7EF0
+		subi.b	#$10,d0			; B steps the high digit down; A steps it up
+		andi.b	#$FF,d0
+
+loc_7EF0:
 		move.w	d0,(Sound_test_sound).w
 		btst	#button_C,d1
 		beq.s	loc_7EF8
@@ -10298,11 +10446,6 @@ loc_7EE4:
 		jsr	(Play_Music).l
 
 loc_7EF8:
-;		btst	#button_B,d1
-;		beq.s	locret_7F06
-;		moveq	#signextendB(mus_MutePSG),d0
-;		jsr	(Play_Music).l
-
 locret_7F06:
 		rts
 ; ---------------------------------------------------------------------------
@@ -10338,8 +10481,13 @@ LevelSelect_SwitchTable:
 		dc.b $1F	; 13
 		dc.b $20	; 14
 		dc.b $20	; 15
+	if SoundOptionsMenu_Enable
+		dc.b $21	; 16	; SOZ -> sound options
+		dc.b $21	; 17
+	else
 		dc.b $20	; 16
 		dc.b $20	; 17
+	endif
 		dc.b 0		; 18
 		dc.b 1		; 19
 		dc.b 2		; 20
@@ -10355,7 +10503,11 @@ LevelSelect_SwitchTable:
 		dc.b $C		; 30
 		dc.b $D		; 31
 		dc.b $E		; 32
+	if SoundOptionsMenu_Enable
+		dc.b $10	; 33	; sound options -> SOZ act 1
+	else
 		dc.b $F		; 33
+	endif
 		dc.b $10	; 34
 		dc.b $11	; 35
 ; ---------------------------------------------------------------------------
@@ -10509,6 +10661,9 @@ LevSel_MarkTable:	; 4 bytes per level select entry
 		dc.b  $13, $2C, $13, $4A
 		dc.b  $13, $2C, $14, $4A
 		dc.b  $16, $2C, $16, $4A
+	if SoundOptionsMenu_Enable
+		dc.b  $19, $2C,   0,   0	; sound options, one row, no act number
+	endif
 LevSel_MappingOffsets:
 		dc.w planeLocH28(3,1)
 		dc.w planeLocH28(3,4)
@@ -10527,6 +10682,9 @@ LevSel_MappingOffsets:
 		dc.w planeLocH28($16,$10)
 		dc.w planeLocH28($16,$13)
 		dc.w planeLocH28($16,$16)
+	if SoundOptionsMenu_Enable
+		dc.w planeLocH28($16,$19)
+	endif
 LevelSelectText:
 		levselstr "ANGEL ISLAND"
 		levselstr "HYDROCITY"
@@ -10545,6 +10703,9 @@ LevelSelectText:
 		levselstr "BONUS"
 		levselstr "SPECIAL STAGE"
 		levselstr "SOUND TEST  *"
+	if SoundOptionsMenu_Enable
+		levselstr "SOUND OPTIONS"
+	endif
 		even
 AniPLC_SONICMILES: zoneanimstart
 	; Sonic/Miles animated background
@@ -15615,10 +15776,108 @@ loc_C252:
 loc_C256:
 		clr.w	(Dataselect_nosave_player).w
 		move.b	#1,(Dataselect_entry).w
+	if SoundOptionsMenu_Enable
+		bsr.w	DriverOptions_Load
+	endif
 
 locret_C260:
 		rts
 ; End of function SRAM_Load
+
+	if SoundOptionsMenu_Enable
+
+; =============== S U B R O U T I N E =======================================
+
+; Read the driver options from the unused SRAM tail. A missing signature
+; leaves the live RAM values alone. The sound test id is not in this block.
+
+DriverOptions_Load:
+		move.w	sr,-(sp)
+		ori.w	#$0700,sr
+		move.b	#1,(SRAM_access_flag).l
+		lea	(SRAM_driver_magic).l,a0
+		movep.w	0(a0),d0
+		cmpi.w	#$534F,d0
+		bne.s	.close
+		lea	(SRAM_driver_kit).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#DACKit__Last,d0
+		bhi.s	.charge
+		move.b	d0,(DAC_DrumKit).w
+
+.charge:
+		lea	(SRAM_driver_charge).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#SMPS_SpindashCharge_S3,d0
+		bhi.s	.flags
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w
+
+.flags:
+		lea	(SRAM_driver_noattack).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#1,d0
+		bhi.s	.delay
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_smps_no_attack).w
+
+.delay:
+		lea	(SRAM_driver_delay).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#1,d0
+		bhi.s	.fm6
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_smps_delay_frame).w
+
+.fm6:
+		lea	(SRAM_driver_fm6).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#1,d0
+		bhi.s	.close
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_smps_enable_fm6).w
+
+.close:
+		move.b	#0,(SRAM_access_flag).l
+		move.w	(sp)+,sr
+		rts
+; End of function DriverOptions_Load
+
+
+; =============== S U B R O U T I N E =======================================
+
+; Write the live driver options. Does not touch Sound_test_sound.
+; Each movep.w uses four addresses (two odd bytes). The SRAM slots
+; are that wide, so one field's low byte is not the next field's high byte.
+
+DriverOptions_Save:
+		move.w	sr,-(sp)
+		ori.w	#$0700,sr
+		move.b	#1,(SRAM_access_flag).l
+		lea	(SRAM_driver_magic).l,a0
+		move.w	#$534F,d0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(DAC_DrumKit).w,d0
+		lea	(SRAM_driver_kit).l,a0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w,d0
+		lea	(SRAM_driver_charge).l,a0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_no_attack).w,d0
+		lea	(SRAM_driver_noattack).l,a0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_delay_frame).w,d0
+		lea	(SRAM_driver_delay).l,a0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_enable_fm6).w,d0
+		lea	(SRAM_driver_fm6).l,a0
+		movep.w	d0,0(a0)
+		move.b	#0,(SRAM_access_flag).l
+		move.w	(sp)+,sr
+		rts
+; End of function DriverOptions_Save
+	endif
 
 ; ---------------------------------------------------------------------------
 SaveData_GeneralDefault:
@@ -203518,6 +203777,9 @@ SSLayoutData2_Kos:
 ; Clone sound driver subroutines
 ; ---------------------------------------------------------------------------
 
+	if SoundOptionsMenu_Enable
+		include "General/Sound Options.asm"
+	endif
 		include "Sound/Engine/Sonic 2 Clone Driver v2.asm"
 
 	if MSUMode

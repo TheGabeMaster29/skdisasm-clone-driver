@@ -14,7 +14,30 @@ SMPS_EnableSpecSFX		= 0
 ;	| If 1, include the Special SFX system. Used by S1's waterfall SFX
 ;
 SMPS_EnableSpinDashSFX		= 1
-;	| If 1, include S2's spin dash SFX pitch system
+;	| If 1, include the spin dash charge SFX pitch system
+;
+SMPS_SpindashCharge_S2		= 0
+;	| Clone Driver / Sonic 2 charge. Each queue of the charge sound raises
+;	| the pitch, up to $C, and a 60-frame timer lets the next one start over
+;	| if the button is left alone. Restarting mutes the FM channel (total
+;	| level, then key off) before the new attack. The track is the G5-to-G6 rev.
+;
+SMPS_SpindashCharge_S3		= 1
+;	| Retail Sonic 3 / S&K charge. The same sound id always restarts, and it
+;	| ignores SFX priority, so a mash keys the current note off (no total-level
+;	| mute) and attacks again. That cut is the abrupt loop. The rev counter is
+;	| applied by the track: another charge does not clear it, it clears when
+;	| the track plays out or when any other non-continuous SFX starts, and it
+;	| stops climbing once the transpose is $10. The track is the short C5 stab.
+;
+SMPS_SpindashChargeMode		= SMPS_SpindashCharge_S3
+;	| Charge behaviour copied into v_spindash_charge_mode when the DAC driver
+;	| loads. Sonic & Knuckles starts on S3: that is the retail charge. The
+;	| G5-to-G6 rev is the Clone Driver stand-in (SMPS_SpindashCharge_S2).
+;	| An in-game toggle writes SMPS_SpindashCharge_S2 or _S3 to
+;	| v_spindash_charge_mode after the load. Both tracks are in the ROM, and
+;	| the next charge uses the stored byte. Write it again after every driver
+;	| load, because the load copies this equate back over the byte.
 ;
 SMPS_EnableContSFX		= 1
 ;	| If 1, include S3K's continuous SFX system
@@ -48,6 +71,9 @@ SMPS_SoundTest			= 0
 ;	| If 1, some some extra logic for my 'sound test' homebrew is enabled.
 ;
 SMPS_Z80NoAttack		= 1
+;	| Default copied into v_smps_no_attack when the driver loads. The sound
+;	| options menu can change that byte afterwards. Settings.asm keeps this
+;	| compile-time default.
 ;	| If 1, smpsNoAttack matches SMPS Z80 (Sonic 3 / S&K): the flag keeps the
 ;	| channel from keying on. A tie after silence stays silent, which is why
 ;	| the drowning theme's FM3 plays almost nothing, and why an FM note held
@@ -55,6 +81,7 @@ SMPS_Z80NoAttack		= 1
 ;	| If 0, smpsNoAttack matches SMPS 68k (Sonic 1 / 2) and keys the note on.
 ;
 SMPS_DelayFirstFrame		= 1
+;	| Default copied into v_smps_delay_frame when the driver loads.
 ;	| If 1, restore the older tempo timing. The tempo counter starts at the
 ;	| song's tempo, and the tempo check runs before the notes. When the tempo
 ;	| is $80 or higher, the first note is held for one extra frame. If 0, the
@@ -62,15 +89,36 @@ SMPS_DelayFirstFrame		= 1
 ;	| note starts immediately.
 ;
 SMPS_EnableFM6			= 0
+;	| Default copied into v_smps_enable_fm6 when the driver loads.
 ;	| If 1, a song may play the FM6 channel, which takes the YM2612 channel
 ;	| away from DAC. If 0, FM6 is not used, matching Sonic 3's original
 ;	| driver: a header that lists an FM6 track is skipped and DAC stays on.
+;
+SMPS_SoundOptionsMenu		= 1
+;	| If 1, Sonic 3 & Knuckles includes the Sound Options menu. The S3
+;	| title grows a SOUND line above Sound Test, level select grows a
+;	| SOUND OPTIONS row, and that screen can change the drum kit, the
+;	| spindash charge, and the three switches above. Those choices are
+;	| loaded and saved in the unused SRAM tail. DAC_KitCycle.asm then
+;	| replaces the next drum hit. If 0, none of that is built.
+;	| DAC_Remap.asm is the only drum map, so an edit there is what plays,
+;	| and the switches stay at the defaults above. Sonic 3 Alone does not
+;	| read this flag: s3.asm leaves the menu out and does not apply the
+;	| kit cycle.
 
-SMPS_S1DACSamples		= 0
-SMPS_S2DACSamples		= 0
+; Level select drum-kit cycle. 0 is retail Sonic 3 / S&K.
+; The two S3D-only drums are part of that kit. S12 is S1 plus S2 extras.
+; Later kits need their sample banks below switched on.
+DACKit_S3K			= 0
+DACKit_S12			= 1
+DACKit_S1P			= 2
+DACKit__Last			= 2
+
+SMPS_S1DACSamples		= 1
+SMPS_S2DACSamples		= 1
 SMPS_S3DACSamples		= 1
 SMPS_SKDACSamples		= 1
-SMPS_S3DDACSamples		= 0
+SMPS_S3DDACSamples		= 1
 SMPS_SCDACSamples		= 0
 
 SMPS_S1PSGEnvelopes		= 0

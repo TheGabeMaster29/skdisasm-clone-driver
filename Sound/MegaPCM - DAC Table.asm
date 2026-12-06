@@ -1,6 +1,9 @@
 ; ---------------------------------------------------------------
 ; DAC Samples Table
 ; ---------------------------------------------------------------
+; Each label's .id is a sample name in "SMPS2ASM - DAC Sample Equates.asm".
+; Songs pick one of those names in Sound/DAC_Remap.asm. The ID that
+; file produces is what this table, and Mega PCM, play.
 
 MegaPCM_DAC_Table:
 	if SMPS_S1DACSamples||SMPS_S2DACSamples
@@ -27,6 +30,14 @@ dac8E:	dcSample	TYPE_PCM, Tom, 15232				; $8E	- Floor-Tom
 dac8F:	dcSample	TYPE_PCM, Bongo, 15232				; $8F	- Hi-Bongo
 dac90:	dcSample	TYPE_PCM, Bongo, 13064				; $90	- Mid-Bongo
 dac91:	dcSample	TYPE_PCM, Bongo, 9806				; $91	- Low-Bongo
+			; Snare and "Go!" are both at gain 1.0, matching the
+			; standalone samples. 12 samples in the S2 file and 11 in
+			; the S1P file exceed ±127 and are limited there.
+			; S2: snare native at 23784 Hz. Go resampled 13482 -> 23784.
+dacGoSnare:	dcSample	TYPE_PCM, GoSnare, 23784		; Go snare (S2 rate)
+			; S1P: same gains. Snare plays at 16433 Hz. Go is resampled
+			; 13482 -> 16433 so the voice stays at dGo's pitch.
+dacGoSnareS1P:	dcSample	TYPE_PCM, GoSnareS1P, 16433		; Go snare (prototype snare pitch)
 	endif
 
 	if SMPS_S3DACSamples||SMPS_SKDACSamples||SMPS_S3DDACSamples
@@ -127,5 +138,26 @@ dacDE:	dcSample	TYPE_PCM, LetsGo, 13610				; $DE	- "Let's Go!"
 dacDF:	dcSample	TYPE_PCM, Hey, 13610				; $DF	- "Hey!"
 	endif
 
+	if SMPS_S1DACSamples||SMPS_S2DACSamples
+			; Sonic 1 prototype. Same PCM as retail Sonic 1.
+			; Retail pitch bytes are kick $17, snare $01, timpani $1B,
+			; and the four timpani steps 18, 21, 28, 29. The prototype
+			; keeps that driver and uses $19, $06, $20, and 23, 26, 33, 34.
+			; Hz below are the retail Mega PCM rates scaled by those bytes.
+dacS1PKick:	dcSample	TYPE_PCM, Kick, 7741			; Kick (was 8201 at $17, proto $19)
+dacS1PSnare:	dcSample	TYPE_PCM, Snare, 16433			; Snare (was 23784 at $01, proto $06)
+dacS1PTimpani:	dcSample	TYPE_PCM, Timpani, 6470			; Timpani (was 7328 at $1B, proto $20)
+dacS1PHiTimpani:	dcSample	TYPE_PCM, Timpani, 8205		; Hi-Timpani (was 9635 at 18, proto 23)
+dacS1PMidTimpani:	dcSample	TYPE_PCM, Timpani, 7531		; Mid-Timpani (was 8720 at 21, proto 26)
+dacS1PLowTimpani:	dcSample	TYPE_PCM, Timpani, 6321		; Low-Timpani (was 7138 at 28, proto 33)
+dacS1PVLowTimpani:	dcSample	TYPE_PCM, Timpani, 6178		; Very Low-Timpani (was 6957 at 29, proto 34)
+	endif
+
 dacE0:	dcSample	TYPE_PCM, SegaPCM, 16000, FLAGS_SFX		; $E0	- Sega!
 			dc.w -1						; end marker
+
+	; The menu is the only writer of the live kit. Without it, DAC_Remap
+	; is the drum map and these lists are left out.
+	if SoundOptionsMenu_Enable
+		include "Sound/DAC_KitCycle.asm"
+	endif

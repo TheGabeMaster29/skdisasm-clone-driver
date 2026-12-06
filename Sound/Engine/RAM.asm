@@ -217,7 +217,17 @@ f_pal				= 5
     if SMPS_EnableSpinDashSFX
 	v_spindash_timer:	ds.b 1
 	v_spindash_pitch:	ds.b 1
+	; SMPS_SpindashCharge_S2 or _S3. Loaded from SMPS_SpindashChargeMode.
+	; An options menu may overwrite this after SMPS_LoadDACDriver.
+	v_spindash_charge_mode:	ds.b 1
     endif
+
+	; Runtime copies of SMPS_Z80NoAttack, SMPS_DelayFirstFrame, and
+	; SMPS_EnableFM6. The equates are the defaults written when the
+	; driver loads. The sound options menu may change them afterwards.
+	v_smps_no_attack:	ds.b 1
+	v_smps_delay_frame:	ds.b 1
+	v_smps_enable_fm6:	ds.b 1
 
 	SMPS_running_flag:	ds.b 1
 SMPS_RAM ENDSTRUCT
