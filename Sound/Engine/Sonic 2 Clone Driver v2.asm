@@ -246,10 +246,12 @@ DACUpdateSample:
 .notoverriden:
 
 	; SavedDAC is the Mega PCM sample ID chosen for this drum in Sound/DAC_Remap.asm.
-	; DAC_ApplyKit reads the level-select kit and may replace d2.
+    if SoundOptionsMenu_Enable
+	; DAC_ApplyKit reads the menu's kit and may replace d2.
 	; It does not talk to the Z80, so a sample already streaming
 	; keeps playing until this new hit replaces it.
 	jsr	(DAC_ApplyKit).l
+    endif
 	MPCM_play d2
 
     if SMPS_SoundTest
@@ -3799,10 +3801,13 @@ cfSilenceStopTrack:
 ;
 cfPlayDACSample:
 	; Parameter is the Mega PCM sample ID chosen in Sound/DAC_Remap.asm.
-	; This is a new hit requested by the song, so the kit applies here.
-	; Changing the kit elsewhere does not call this.
+	; This is a new hit requested by the song. With the Sound Options
+	; menu on, the kit applies here. Changing the kit elsewhere does
+	; not call this. With the menu off, the remap ID is sent as it is.
 	move.b	(a4)+,d2
+    if SoundOptionsMenu_Enable
 	jsr	(DAC_ApplyKit).l
+    endif
 	MPCM_play d2
 	rts
 ; ===========================================================================

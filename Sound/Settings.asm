@@ -93,6 +93,18 @@ SMPS_EnableFM6			= 0
 ;	| If 1, a song may play the FM6 channel, which takes the YM2612 channel
 ;	| away from DAC. If 0, FM6 is not used, matching Sonic 3's original
 ;	| driver: a header that lists an FM6 track is skipped and DAC stays on.
+;
+SMPS_SoundOptionsMenu		= 1
+;	| If 1, Sonic 3 & Knuckles includes the Sound Options menu. The S3
+;	| title grows a SOUND line above Sound Test, level select grows a
+;	| SOUND OPTIONS row, and that screen can change the drum kit, the
+;	| spindash charge, and the three switches above. Those choices are
+;	| loaded and saved in the unused SRAM tail. DAC_KitCycle.asm then
+;	| replaces the next drum hit. If 0, none of that is built.
+;	| DAC_Remap.asm is the only drum map, so an edit there is what plays,
+;	| and the switches stay at the defaults above. Sonic 3 Alone does not
+;	| read this flag: s3.asm leaves the menu out and does not apply the
+;	| kit cycle.
 
 ; Level select drum-kit cycle. 0 is retail Sonic 3 / S&K.
 ; The two S3D-only drums are part of that kit. S12 is S1 plus S2 extras.

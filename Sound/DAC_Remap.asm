@@ -15,9 +15,10 @@
 ; a drum. Sample names live in "SMPS2ASM - DAC Sample Equates.asm"
 ; and exist for each sample set that is switched on.
 ;
-; The level select cycles kits in Sound/DAC_KitCycle.asm while a
-; song keeps playing. That file remaps the next drum hit and leaves
-; the sample already playing alone. Prototype sample names:
+; With the Sound Options menu built (SMPS_SoundOptionsMenu on a Sonic 3
+; & Knuckles build), Sound/DAC_KitCycle.asm can replace the next hit
+; and leave the sample already playing alone. With the menu off, and
+; in Sonic 3 Alone, this file is the only drum map. Prototype sample names:
 ;	dKick_S1P dSnare_S1P dTimpani_S1P dHiTimpani_S1P
 ;	dMidTimpani_S1P dLowTimpani_S1P dVLowTimpani_S1P
 ;	dGoSnare_S2 is the S2-rate snare at full level mixed with "Go!"

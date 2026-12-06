@@ -156,4 +156,8 @@ dacS1PVLowTimpani:	dcSample	TYPE_PCM, Timpani, 6178		; Very Low-Timpani (was 695
 dacE0:	dcSample	TYPE_PCM, SegaPCM, 16000, FLAGS_SFX		; $E0	- Sega!
 			dc.w -1						; end marker
 
+	; The menu is the only writer of the live kit. Without it, DAC_Remap
+	; is the drum map and these lists are left out.
+	if SoundOptionsMenu_Enable
 		include "Sound/DAC_KitCycle.asm"
+	endif
