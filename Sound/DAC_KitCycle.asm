@@ -7,7 +7,8 @@
 ;
 ; The name on the left is the drum already written in the song.
 ; The name on the right is the Mega PCM sample to play. A drum that
-; is not listed keeps the sample DAC_Remap.asm gave it.
+; is not listed keeps the sample DAC_Remap.asm gave it. S1P is the
+; exception: a drum missing there uses the S2 line instead.
 ;
 ; The sound options menu stores the kit in DAC_DrumKit. DAC_ApplyKit runs
 ; only when a new hit is sent. It does not write to the Z80, so the
@@ -18,7 +19,9 @@
 ; "S3K", "S2", and "S1P" because the level-select font has no slash or plus.
 ;	S3K	retail S3/S&K. The two S3D-only drums use their own samples.
 ;	S2	S1 kick, snare, and timpani, plus S2 clap/scratch/tom/bongo.
-;	S1P	those same S1 drums at the prototype pitches, S2 extras unchanged.
+;		The table label is DACKit_ListS12. S1P inherits this table.
+;	S1P	the S2 kit, with kick, snare, timpani, and the "Go!" snare
+;		replaced by the prototype pitches. Only those lines are listed.
 
 	if (SMPS_S1DACSamples<>1)|(SMPS_S2DACSamples<>1)|(SMPS_S3DACSamples<>1)|(SMPS_SKDACSamples<>1)|(SMPS_S3DDACSamples<>1)
 		fatal "DAC kit cycle needs the S1, S2, S3, S&K, and S3D sample banks enabled in Settings.asm"
@@ -54,6 +57,7 @@ DACKit_ListS3K:
 ; Kick, snare, and timpani are the shared S1/S2 recordings.
 ; Clap, scratch, toms, and bongos are the Sonic 2 samples.
 ; Cymbals, metal hits, and voice samples are not listed.
+; S1P uses every line here that it does not replace.
 DACKit_ListS12:
 	kit	dKickS3,		dKick_S1			; Kick
 	kit	dKick,			dKick_S1			; Kick (S1/S2 id)
@@ -123,10 +127,13 @@ DACKit_ListS12:
 	even
 
 ; ---------------------------------------------------------------
-; S1P — Sonic 1 prototype pitches, Sonic 2 extras for the rest
+; S1P — prototype lines that differ from the S2 table
 ; ---------------------------------------------------------------
-; Kick, snare, and timpani use the slower prototype rates.
-; Clap, scratch, toms, and bongos are the same Sonic 2 samples as S12.
+; This kit is the S2 table plus the lines below. DAC_ApplyKit
+; reads this list first. A drum that is not here uses the S2 line:
+; clap, scratch, toms, bongos, and the mid-pitch snare. That snare
+; is already the prototype recording on S2, so it is not repeated.
+; dSnareGo is listed because its voice is the prototype hybrid.
 DACKit_ListS1P:
 	kit	dKickS3,		dKick_S1P			; Kick
 	kit	dKick,			dKick_S1P			; Kick (S1/S2 id)
@@ -150,7 +157,6 @@ DACKit_ListS1P:
 	kit	dSnare,			dSnare_S1P			; Snare (S1/S2 id)
 	kit	dMuffledSnare,		dSnare_S1P			; Muffled snare
 	kit	dTightSnare,		dSnare_S1P			; Tight snare
-	kit	dMidpitchSnare,		dSnare_S1P			; Mid-pitch snare (S1 prototype snare, 16433 Hz)
 	kit	dLooseSnare,		dSnare_S1P			; Loose snare
 	kit	dLooserSnare,		dSnare_S1P			; Looser snare
 	kit	dQuickLooseSnare,	dSnare_S1P			; Quick loose snare
@@ -169,35 +175,13 @@ DACKit_ListS1P:
 	kit	dLowTimpaniS3,		dLowTimpani_S1P			; Low-timpani
 	kit	dLowTimpani,		dLowTimpani_S1P			; Low-timpani (S1/S2 id)
 	kit	dVLowTimpani,		dVLowTimpani_S1P		; Very low-timpani
-
-	kit	dHighTom,		dHiTom_S2			; Hi-tom
-	kit	dMidTomS3,		dMidTom_S2			; Mid-tom
-	kit	dLowTomS3,		dLowTom_S2			; Low-tom
-	kit	dFloorTomS3,		dFloorTom_S2			; Floor tom
-	kit	dElectricHighTom,	dHiTom_S2			; Electric hi-tom
-	kit	dElectricMidTom,	dMidTom_S2			; Electric mid-tom
-	kit	dElectricLowTom,	dLowTom_S2			; Electric low-tom
-	kit	dElectricFloorTom,	dFloorTom_S2			; Electric floor tom
-	kit	dPowerTom,		dMidTom_S2			; Power tom
-	kit	dHiHitDrum,		dHiTom_S2			; Hi-hit drum
-	kit	dLowHitDrum,		dLowTom_S2			; Low-hit drum
-
-	kit	dClapS3,		dClap_S2			; Clap
-	kit	dEchoedClapHit,		dClap_S2			; Echoed clap hit
-	kit	dLowerEchoedClapHit,	dClap_S2			; Lower echoed clap hit
-	kit	dEchoedClapHit_S3,	dClap_S2			; Echoed clap hit (S3)
-	kit	dLowerEchoedClapHit_S3,	dClap_S2			; Lower echoed clap hit (S3)
-
-	kit	dScratchS3,		dScratch_S2			; Scratch
-
-	kit	dHiWoodBlock,		dHighBongo_S2			; Hi-wood block
-	kit	dLowWoodBlock,		dLowBongo_S2			; Low-wood block
 	dc.b	0
 	even
 
 ; ---------------------------------------------------------------------------
-; Substitute d2.b from the current kit's list. No list entry means
-; leave d2 alone. Does not start, stop, or rewrite a playing sample.
+; Substitute d2.b from the current kit's list. On S1P, a miss
+; continues in the S2 list. No list entry means leave d2 alone.
+; Does not start, stop, or rewrite a playing sample.
 ; ---------------------------------------------------------------------------
 DAC_ApplyKit:
 	moveq	#0,d0
@@ -211,7 +195,7 @@ DAC_ApplyKit:
 
 .walk:
 	move.b	(a0)+,d1
-	beq.s	.pop
+	beq.s	.miss
 	cmp.b	d1,d2
 	beq.s	.hit
 	addq.w	#1,a0
@@ -219,6 +203,16 @@ DAC_ApplyKit:
 
 .hit:
 	move.b	(a0),d2
+	bra.s	.pop
+
+.miss:
+	; d0 is the kit id shifted to a long index. Only S1P continues
+	; into the S2 table. Clearing d0 stops that walk from chaining.
+	cmpi.w	#(DACKit_S1P*4),d0
+	bne.s	.pop
+	moveq	#0,d0
+	lea	(DACKit_ListS12).l,a0
+	bra.s	.walk
 
 .pop:
 	movem.l	(sp)+,d0-d1/a0
