@@ -10537,9 +10537,12 @@ LevelSelect_StampDrumKit:
 
 	save
 	codepage LEVELSELECT
+; The 2P options font has digits, A-Z, space, *, @, colon, and period.
+; It has no slash and no plus, so "S1 / S2" and "S1P + S2" cannot be drawn.
+; The combined kit is labeled "S2" and the prototype kit stays "S1P".
 DrumKit_Names:
 		dc.b "S3K"
-		dc.b "S12"
+		dc.b "S2 "
 		dc.b "S1P"
 	restore
 	even
