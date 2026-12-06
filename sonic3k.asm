@@ -6153,17 +6153,20 @@ Obj_TitleSelection:
 		move.w	#make_art_tile(ArtTile_Title_Menu,2,1),art_tile(a0)	; Start at $D000 VRAM
 	if SoundOptionsMenu_Enable
 		tst.b	(Level_select_flag).w
-		bne.s	Title_SelectionKeep
+		beq.s	Title_SelectionClamp
+		; Leaving Sound Test or SOUND comes back on 1 PLAYER.
+		; 1 PLAYER and Competition are kept. Sound_test_sound is not touched.
+		move.b	(Title_screen_option).w,d0
+		cmpi.b	#2,d0
+		blo.s	Title_SelectionInitFrame
+		clr.b	(Title_screen_option).w
+		bra.s	Title_SelectionInitFrame
+
+Title_SelectionClamp:
 		andi.b	#1,(Title_screen_option).w
 
-Title_SelectionKeep:
-		move.b	(Title_screen_option).w,d0
-		cmpi.b	#4,d0
-		blo.s	Title_SelectionInitFrame
-		clr.b	d0
-		clr.b	(Title_screen_option).w
-
 Title_SelectionInitFrame:
+		move.b	(Title_screen_option).w,d0
 		move.b	d0,mapping_frame(a0)
 		cmpi.b	#3,d0
 		blo.s	Title_SelectionInitSet
@@ -15840,6 +15843,8 @@ DriverOptions_Load:
 ; =============== S U B R O U T I N E =======================================
 
 ; Write the live driver options. Does not touch Sound_test_sound.
+; Each movep.w uses four addresses (two odd bytes). The SRAM slots
+; are that wide, so one field's low byte is not the next field's high byte.
 
 DriverOptions_Save:
 		move.w	sr,-(sp)

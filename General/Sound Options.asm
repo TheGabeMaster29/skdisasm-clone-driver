@@ -3,7 +3,7 @@
 ; Kit, spindash, and the three SMPS switches are saved in unused odd SRAM.
 ; The sound test id stays in Sound_test_sound.
 ;
-; Rows: drum kit, spindash, no attack, delay frame, enable FM6, sound test, back.
+; Rows: drum kit, spindash, Z80 No Attack, Delay First Frame, enable FM6, sound test, back.
 ; Start leaves the list unless the cursor is on BACK. B still leaves from any
 ; row except Sound Test, where it steps the high digit down.
 ; ---------------------------------------------------------------------------
@@ -12,8 +12,8 @@ SoundOpt_SoundTest = 5
 SoundOpt_Back = 6
 SoundOpt_Rows = 7
 SoundOpt_LabelCol = 10
-SoundOpt_ValueCol = 24
-SoundOpt_RowWidth = 18
+SoundOpt_ValueCol = 28
+SoundOpt_RowWidth = 22
 
 SoundOptions:
 		cmpi.b	#1,(Sound_options_source).w
@@ -121,6 +121,7 @@ SoundOptions_Draw:
 ; ---------------------------------------------------------------------------
 
 SoundOptions_Exit:
+		jsr	(DriverOptions_Save).l
 		cmpi.b	#1,(Sound_options_source).w
 		bne.s	.sega
 		move.b	#2,(Sound_options_source).w
@@ -512,8 +513,8 @@ SoundOptions_Lines:
 SoundOptions_Text:
 		levselstr "DRUM KIT"
 		levselstr "SPINDASH"
-		levselstr "NO ATTACK"
-		levselstr "DELAY FRAME"
+		levselstr "Z80 No Attack"
+		levselstr "Delay First Frame"
 		levselstr "ENABLE FM6"
 		levselstr "SOUND TEST"
 		levselstr "BACK"
