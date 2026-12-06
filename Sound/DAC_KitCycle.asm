@@ -13,8 +13,9 @@
 ; only when a new hit is sent. It does not write to the Z80, so the
 ; sample already playing finishes on the old kit.
 ;
-; Kits, in menu order. The on-screen names are "S3K", "S2", and "S1P"
-; because the level-select font has no slash or plus.
+; Kit ids are S3K, then S2, then S1P. The menu opens on S3K.
+; Right walks S1P, then S2, then S3K. The on-screen names are
+; "S3K", "S2", and "S1P" because the level-select font has no slash or plus.
 ;	S3K	retail S3/S&K. The two S3D-only drums use their own samples.
 ;	S2	S1 kick, snare, and timpani, plus S2 clap/scratch/tom/bongo.
 ;	S1P	those same S1 drums at the prototype pitches, S2 extras unchanged.

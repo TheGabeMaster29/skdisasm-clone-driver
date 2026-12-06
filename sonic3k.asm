@@ -10317,29 +10317,42 @@ locret_7F06:
 
 ; Left/right cycle the drum kit. The song keeps playing; the driver
 ; uses the new kit on the next drum hit and does not restart the one
-; already streaming.
+; already streaming. Right walks S1P, S2, S3K. Boot RAM is 0, so the
+; row still opens on S3K.
 LevSelControls_DrumKit:
 		moveq	#0,d0
 		move.b	(DAC_DrumKit).w,d0
+		cmpi.b	#DACKit__Last,d0
+		bls.s	.known
+		moveq	#DACKit_S3K,d0
+
+.known:
 		move.b	(Ctrl_1_pressed).w,d1
 		btst	#button_left,d1
 		beq.s	.right
-		subq.b	#1,d0
-		bcc.s	.right
-		moveq	#DACKit__Last,d0
+		move.b	DrumKit_Prev(pc,d0.w),d0
 
 .right:
 		btst	#button_right,d1
 		beq.s	.store
-		addq.b	#1,d0
-		cmpi.b	#DACKit__Last+1,d0
-		blo.s	.store
-		moveq	#0,d0
+		move.b	DrumKit_Next(pc,d0.w),d0
 
 .store:
 		move.b	d0,(DAC_DrumKit).w
 		bsr.w	LevelSelect_StampDrumKit
 		bra.w	LevelSelect_PickCharacterNumber
+; ---------------------------------------------------------------------------
+; Right: S1P -> S2 -> S3K -> S1P. Indexed by the current kit id.
+DrumKit_Next:
+		dc.b	DACKit_S1P	; S3K
+		dc.b	DACKit_S3K	; S2
+		dc.b	DACKit_S12	; S1P
+		even
+DrumKit_Prev:
+		dc.b	DACKit_S12	; S3K
+		dc.b	DACKit_S1P	; S2
+		dc.b	DACKit_S3K	; S1P
+		even
 ; ---------------------------------------------------------------------------
 
 LevSelControls_SwitchSide:
