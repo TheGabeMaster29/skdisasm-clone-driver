@@ -20,7 +20,11 @@ SoundOptions:
 		cmpi.b	#1,(Sound_options_source).w
 		beq.w	SoundOptions_FromLevel
 		jsr	(Pal_FadeToBlack).l
-		move	#$2700,sr
+		; The title theme is still fading. A long stretch with interrupts
+		; masked freezes that fade. A blank VInt only runs the sound driver,
+		; so the art load can leave interrupts on, the same way the level
+		; select handoff avoids stalling the song.
+		clr.b	(V_int_routine).w
 		move.w	(VDP_reg_1_command).w,d0
 		andi.b	#$BF,d0
 		move.w	d0,(VDP_control_port).l
@@ -64,6 +68,7 @@ SoundOptions:
 		move.l	(a1),(a2)+
 		clr.l	(a1)+
 		dbf	d1,.saveline3
+		move	#$2700,sr
 		moveq	#palette_line_0,d3
 		bsr.w	SoundOptions_DrawAll
 		move.w	#palette_line_3,d3
