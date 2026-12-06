@@ -30,10 +30,13 @@ dac8E:	dcSample	TYPE_PCM, Tom, 15232				; $8E	- Floor-Tom
 dac8F:	dcSample	TYPE_PCM, Bongo, 15232				; $8F	- Hi-Bongo
 dac90:	dcSample	TYPE_PCM, Bongo, 13064				; $90	- Mid-Bongo
 dac91:	dcSample	TYPE_PCM, Bongo, 9806				; $91	- Low-Bongo
-			; S1/S2 snare at 23784 Hz, "Go!" resampled from 13482 Hz
-			; so the voice stays at dGo's pitch. Both start together.
-			; Mix is snare + 0.65*Go, then scaled by 0.795 to peak 122.
-dacGoSnare:	dcSample	TYPE_PCM, GoSnare, 23784		; Go snare (S1/S2 snare + "Go!")
+			; "Go!" is at full dGo amplitude. The snare is at 0.85.
+			; Peaks past 124 are limited. Both start together.
+			; S2: snare native at 23784 Hz. Go resampled 13482 -> 23784.
+dacGoSnare:	dcSample	TYPE_PCM, GoSnare, 23784		; Go snare (S2 rate)
+			; S1P: same mix. Snare plays at the prototype rate, 16433 Hz.
+			; Go is resampled 13482 -> 16433 so the voice stays at dGo's pitch.
+dacGoSnareS1P:	dcSample	TYPE_PCM, GoSnareS1P, 16433		; Go snare (prototype snare pitch)
 	endif
 
 	if SMPS_S3DACSamples||SMPS_SKDACSamples||SMPS_S3DDACSamples

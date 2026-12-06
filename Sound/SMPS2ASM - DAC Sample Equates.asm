@@ -41,6 +41,7 @@ dHighBongo_S2 =			dac8F.id
 dMidBongo_S2 =			dac90.id
 dLowBongo_S2 =			dac91.id
 dGoSnare_S2 =			dacGoSnare.id
+dGoSnare_S1P =			dacGoSnareS1P.id
 	endif
 
 	if SMPS_S3DACSamples||SMPS_SKDACSamples||SMPS_S3DDACSamples

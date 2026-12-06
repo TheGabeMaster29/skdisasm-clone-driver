@@ -157,7 +157,7 @@ DACKit_ListS1P:
 	kit	dGlassCrashSnare,	dSnare_S1P			; Glass crash snare
 	kit	dOddSnareKick,		dSnare_S1P			; Snare + kick
 	kit	dDanceSnare,		dSnare_S1P			; Dance snare
-	kit	dSnareGo,		dGoSnare_S2			; Snare + "Go!" (Launch Base)
+	kit	dSnareGo,		dGoSnare_S1P			; Snare + "Go!" (Launch Base, proto snare)
 	kit	dLooseSnareNoise,	dSnare_S1P			; Loose-snare noise
 	kit	dQuickHit,		dSnare_S1P			; Quick hit
 
