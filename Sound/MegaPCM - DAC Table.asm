@@ -131,17 +131,18 @@ dacDF:	dcSample	TYPE_PCM, Hey, 13610				; $DF	- "Hey!"
 	endif
 
 	if SMPS_S1DACSamples||SMPS_S2DACSamples
-			; Sonic 1 prototype. Same PCM as retail Sonic 1, slower rates.
-			; Kick / snare / base timpani match the Clone Driver rates used
-			; to approximate the prototype driver pitches. The other
-			; timpani keep retail's pitch ratios against that slower base.
-dacS1PKick:	dcSample	TYPE_PCM, Kick, 7800			; Kick (S1 prototype)
-dacS1PSnare:	dcSample	TYPE_PCM, Snare, 17100			; Snare (S1 prototype)
-dacS1PTimpani:	dcSample	TYPE_PCM, Timpani, 6500			; Timpani (S1 prototype)
-dacS1PHiTimpani:	dcSample	TYPE_PCM, Timpani, 8546		; Hi-Timpani (S1 prototype)
-dacS1PMidTimpani:	dcSample	TYPE_PCM, Timpani, 7735		; Mid-Timpani (S1 prototype)
-dacS1PLowTimpani:	dcSample	TYPE_PCM, Timpani, 6331		; Low-Timpani (S1 prototype)
-dacS1PVLowTimpani:	dcSample	TYPE_PCM, Timpani, 6171		; Very Low-Timpani (S1 prototype)
+			; Sonic 1 prototype. Same PCM as retail Sonic 1.
+			; Retail pitch bytes are kick $17, snare $01, timpani $1B,
+			; and the four timpani steps 18, 21, 28, 29. The prototype
+			; keeps that driver and uses $19, $06, $20, and 23, 26, 33, 34.
+			; Hz below are the retail Mega PCM rates scaled by those bytes.
+dacS1PKick:	dcSample	TYPE_PCM, Kick, 7741			; Kick (was 8201 at $17, proto $19)
+dacS1PSnare:	dcSample	TYPE_PCM, Snare, 16433			; Snare (was 23784 at $01, proto $06)
+dacS1PTimpani:	dcSample	TYPE_PCM, Timpani, 6470			; Timpani (was 7328 at $1B, proto $20)
+dacS1PHiTimpani:	dcSample	TYPE_PCM, Timpani, 8205		; Hi-Timpani (was 9635 at 18, proto 23)
+dacS1PMidTimpani:	dcSample	TYPE_PCM, Timpani, 7531		; Mid-Timpani (was 8720 at 21, proto 26)
+dacS1PLowTimpani:	dcSample	TYPE_PCM, Timpani, 6321		; Low-Timpani (was 7138 at 28, proto 33)
+dacS1PVLowTimpani:	dcSample	TYPE_PCM, Timpani, 6178		; Very Low-Timpani (was 6957 at 29, proto 34)
 	endif
 
 dacE0:	dcSample	TYPE_PCM, SegaPCM, 16000, FLAGS_SFX		; $E0	- Sega!

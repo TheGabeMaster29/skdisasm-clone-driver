@@ -15,11 +15,9 @@
 ; a drum. Sample names live in "SMPS2ASM - DAC Sample Equates.asm"
 ; and exist for each sample set that is switched on.
 ;
-; S1, S2, the lower-pitched S1 prototype, and the S3D extras are
-; switched on so the level select can cycle kits while a song plays.
-; That cycle does not edit this file. It remaps the next drum hit in
-; Sound/DAC_KitCycle.asm and leaves the sample already playing alone.
-; Prototype names for the right-hand side:
+; The level select cycles kits in Sound/DAC_KitCycle.asm while a
+; song keeps playing. That file remaps the next drum hit and leaves
+; the sample already playing alone. Prototype sample names:
 ;	dKick_S1P dSnare_S1P dTimpani_S1P dHiTimpani_S1P
 ;	dMidTimpani_S1P dLowTimpani_S1P dVLowTimpani_S1P
 

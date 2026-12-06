@@ -67,13 +67,12 @@ SMPS_EnableFM6			= 0
 ;	| driver: a header that lists an FM6 track is skipped and DAC stays on.
 
 ; Level select drum-kit cycle. 0 is retail Sonic 3 / S&K.
+; The two S3D-only drums are part of that kit. S12 is S1 plus S2 extras.
 ; Later kits need their sample banks below switched on.
 DACKit_S3K			= 0
-DACKit_S1			= 1
-DACKit_S2			= 2
-DACKit_S1P			= 3
-DACKit_S3D			= 4
-DACKit__Last			= 4
+DACKit_S12			= 1
+DACKit_S1P			= 2
+DACKit__Last			= 2
 
 SMPS_S1DACSamples		= 1
 SMPS_S2DACSamples		= 1

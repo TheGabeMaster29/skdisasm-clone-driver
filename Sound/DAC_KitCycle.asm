@@ -1,174 +1,226 @@
 ; ---------------------------------------------------------------
 ; Runtime drum kit cycle
 ; ---------------------------------------------------------------
-; DAC_Remap.asm still chooses the sample ID baked into each song.
-; With the identity defaults, songs ask for the retail S3/S&K drums.
+; Edit this file the same way as DAC_Remap.asm. Each line is one drum:
 ;
-; DAC_DrumKit (set from the level select, left/right on the row under
-; Sound Test) picks a column below. The driver calls DAC_ApplyKit only
-; when a new drum hit is about to be sent. A 0 byte keeps the song's
-; sample. The routine never writes the Z80, so the hit already
-; streaming finishes on the old kit.
+;	kit	dSnareS3, dSnare_S1		; Snare
 ;
-; One row per Mega PCM sample, in MegaPCM_DAC_Table order, excluding
-; the Sega chant. Columns are S1, S2, S1 prototype, S3D.
+; The name on the left is the drum already written in the song.
+; The name on the right is the Mega PCM sample to play. A drum that
+; is not listed keeps the sample DAC_Remap.asm gave it.
+;
+; The level select stores the kit in DAC_DrumKit. DAC_ApplyKit runs
+; only when a new hit is sent. It does not write to the Z80, so the
+; sample already playing finishes on the old kit.
+;
+; Kits, in menu order:
+;	S3K	retail S3/S&K. The two S3D-only drums use their own samples.
+;	S12	S1 kick, snare, and timpani, plus S2 clap/scratch/tom/bongo.
+;	S1P	those same S1 drums at the prototype pitches, S2 extras unchanged.
 
 	if (SMPS_S1DACSamples<>1)|(SMPS_S2DACSamples<>1)|(SMPS_S3DACSamples<>1)|(SMPS_SKDACSamples<>1)|(SMPS_S3DDACSamples<>1)
 		fatal "DAC kit cycle needs the S1, S2, S3, S&K, and S3D sample banks enabled in Settings.asm"
 	endif
 	if SMPS_SCDACSamples<>0
-		fatal "DAC kit cycle map has no Sonic Crackers rows"
+		fatal "DAC kit cycle has no Sonic Crackers lines"
 	endif
 
-DACKit_row macro s1,s2,s1p,s3d
-	dc.b s1,s2,s1p,s3d
+kit macro song, sample
+	dc.b	song, sample
 	endm
 
-DACKit_Maps:
-	; Sonic 1 / 2 shared recordings. S1 and S2 already point here.
-	DACKit_row 0, 0, dKick_S1P, 0			; Kick
-	DACKit_row 0, 0, dSnare_S1P, 0			; Snare
-	DACKit_row 0, 0, dTimpani_S1P, 0		; Timpani
-	DACKit_row 0, 0, dHiTimpani_S1P, 0		; Hi-Timpani
-	DACKit_row 0, 0, dMidTimpani_S1P, 0		; Mid-Timpani
-	DACKit_row 0, 0, dLowTimpani_S1P, 0		; Low-Timpani
-	DACKit_row 0, 0, dVLowTimpani_S1P, 0		; Very Low-Timpani
+DACKit_Lists:
+	dc.l	DACKit_ListS3K
+	dc.l	DACKit_ListS12
+	dc.l	DACKit_ListS1P
 
-	; Sonic 2 only. S1 has no clap, scratch, tom, or bongo.
-	DACKit_row dSnare_S1, 0, dSnare_S1P, 0		; Clap
-	DACKit_row dSnare_S1, 0, dSnare_S1P, 0		; Scratch
-	DACKit_row dHiTimpani_S1, 0, dHiTimpani_S1P, 0	; Hi-Tom
-	DACKit_row dVLowTimpani_S1, 0, dVLowTimpani_S1P, 0 ; Very Low-Bongo
-	DACKit_row dMidTimpani_S1, 0, dMidTimpani_S1P, 0	; Mid-Tom
-	DACKit_row dLowTimpani_S1, 0, dLowTimpani_S1P, 0	; Low-Tom
-	DACKit_row dVLowTimpani_S1, 0, dVLowTimpani_S1P, 0 ; Floor-Tom
-	DACKit_row dHiTimpani_S1, 0, dHiTimpani_S1P, 0	; Hi-Bongo
-	DACKit_row dMidTimpani_S1, 0, dMidTimpani_S1P, 0	; Mid-Bongo
-	DACKit_row dLowTimpani_S1, 0, dLowTimpani_S1P, 0	; Low-Bongo
+; ---------------------------------------------------------------
+; S3K — Sonic 3 / S&K, plus the two drums that exist only in S3D
+; ---------------------------------------------------------------
+; Every other song drum stays on the retail sample from DAC_Remap.asm.
+; S3/S&K tracks do not use these two ids. An imported S3D track plays
+; them as the S3D recordings and plays every shared id as retail S3/S&K.
+DACKit_ListS3K:
+	kit	dFinalFightMetalCrash,	dFinalFightMetalCrash_S3D	; Final Fight metal crash
+	kit	dIntroKick,		dIntroKick_S3D			; Intro kick
+	dc.b	0
+	even
 
-	; Sonic 3 / S&K / 3D shared drums.
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Snare
-	DACKit_row dHiTimpani_S1, dHiTom_S2, dHiTimpani_S1P, 0		; Hi-Tom
-	DACKit_row dMidTimpani_S1, dMidTom_S2, dMidTimpani_S1P, 0	; Mid-Tom
-	DACKit_row dLowTimpani_S1, dLowTom_S2, dLowTimpani_S1P, 0	; Low-Tom
-	DACKit_row dVLowTimpani_S1, dFloorTom_S2, dVLowTimpani_S1P, 0	; Floor-Tom
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Kick
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Muffled Snare
-	DACKit_row 0, 0, 0, dFinalFightMetalCrash_S3D			; Crash Cymbal
-	DACKit_row 0, 0, 0, 0						; Ride Cymbal
-	DACKit_row 0, 0, 0, 0						; Low-Metal Hit
-	DACKit_row 0, 0, 0, 0						; Metal Hit
-	DACKit_row 0, 0, 0, 0						; High-Metal Hit
-	DACKit_row 0, 0, 0, 0						; Higher-Metal Hit
-	DACKit_row 0, 0, 0, 0						; Mid-Metal Hit
-	DACKit_row dSnare_S1, dClap_S2, dSnare_S1P, 0			; Clap
-	DACKit_row dHiTimpani_S1, dHiTom_S2, dHiTimpani_S1P, 0		; Electric High-Tom
-	DACKit_row dMidTimpani_S1, dMidTom_S2, dMidTimpani_S1P, 0	; Electric Mid-Tom
-	DACKit_row dLowTimpani_S1, dLowTom_S2, dLowTimpani_S1P, 0	; Electric Low-Tom
-	DACKit_row dVLowTimpani_S1, dFloorTom_S2, dVLowTimpani_S1P, 0	; Electric Floor-Tom
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Tight Snare
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Mid-Pitch Snare
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Loose Snare
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Looser Snare
-	DACKit_row dHiTimpani_S1, dHiTimpani_S2, dHiTimpani_S1P, 0	; Hi-Timpani
-	DACKit_row dLowTimpani_S1, dLowTimpani_S2, dLowTimpani_S1P, 0	; Low-Timpani
-	DACKit_row dMidTimpani_S1, dMidTimpani_S2, dMidTimpani_S1P, 0	; Mid-Timpani
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Quick Loose Snare
-	DACKit_row 0, 0, 0, 0						; Click
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, dIntroKick_S3D	; Power Kick
-	DACKit_row 0, 0, 0, dFinalFightMetalCrash_S3D			; Quick Glass Crash
+; ---------------------------------------------------------------
+; S12 — Sonic 1 and Sonic 2 as one kit
+; ---------------------------------------------------------------
+; Kick, snare, and timpani are the shared S1/S2 recordings.
+; Clap, scratch, toms, and bongos are the Sonic 2 samples.
+; Cymbals, metal hits, and voice samples are not listed.
+DACKit_ListS12:
+	kit	dKickS3,		dKick_S1			; Kick
+	kit	dKick,			dKick_S1			; Kick (S1/S2 id)
+	kit	dPowerKick,		dKick_S1			; Power kick
+	kit	dGlassCrashKick,	dKick_S1			; Glass crash kick
+	kit	dKickExtraBass,		dKick_S1			; Bassy kick
+	kit	dLooseKick,		dKick_S1			; Loose kick
+	kit	dModLooseKick,		dKick_S1			; Mod loose kick
+	kit	dHipHopHitKick,		dKick_S1			; Hip hop hit kick
+	kit	dHipHopHitPowerKick,	dKick_S1			; Hip hop power kick
+	kit	dDanceStyleKick,	dKick_S1			; Dance-style kick
+	kit	dHipHopHitKick2,	dKick_S1			; Hip hop hit kick 2
+	kit	dPowerKick2,		dKick_S1			; Power kick 2
+	kit	dKickHey,		dKick_S1			; Kick + "Hey!"
+	kit	dPowerKickHit,		dKick_S1			; Power kick hit
+	kit	dLowPowerKickHit,	dKick_S1			; Low power kick hit
+	kit	dLowerPowerKickHit,	dKick_S1			; Lower power kick hit
+	kit	dLowestPowerKickHit,	dKick_S1			; Lowest power kick hit
 
-	; Sonic 3 & Knuckles
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Glass Crash Snare
-	DACKit_row 0, 0, 0, dFinalFightMetalCrash_S3D			; Glass Crash
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Glass Crash Kick
-	DACKit_row 0, 0, 0, dFinalFightMetalCrash_S3D			; Quiet Glass Crash
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Snare + Kick
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Bassy Kick
-	DACKit_row 0, 0, 0, 0						; "Come On!"
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Dance Snare
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Loose Kick
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Mod Loose Kick
-	DACKit_row 0, 0, 0, 0						; "Woo!"
-	DACKit_row 0, 0, 0, 0						; "Go!"
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Snare + "Go!"
-	DACKit_row dMidTimpani_S1, dMidTom_S2, dMidTimpani_S1P, 0	; Power Tom
-	DACKit_row dHiTimpani_S1, dHighBongo_S2, dHiTimpani_S1P, 0	; Hi-Wood Block
-	DACKit_row dLowTimpani_S1, dLowBongo_S2, dLowTimpani_S1P, 0	; Low-Wood Block
-	DACKit_row dHiTimpani_S1, dHiTom_S2, dHiTimpani_S1P, 0		; Hi-Hit Drum
-	DACKit_row dLowTimpani_S1, dLowTom_S2, dLowTimpani_S1P, 0	; Low-Hit Drum
-	DACKit_row 0, 0, 0, dFinalFightMetalCrash_S3D			; Metal Crash Hit
-	DACKit_row dSnare_S1, dClap_S2, dSnare_S1P, 0			; Echoed Clap Hit
-	DACKit_row dSnare_S1, dClap_S2, dSnare_S1P, 0			; Lower Echoed Clap Hit
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; HipHop Hit Kick
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; HipHop Hit Power Kick
-	DACKit_row 0, 0, 0, 0						; Bass + "Hey!"
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Dance-Style Kick
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; HipHop Hit Kick 2
-	DACKit_row 0, 0, 0, 0						; Reverse Fading Wind
-	DACKit_row dSnare_S1, dScratch_S2, dSnare_S1P, 0		; Scratch
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Loose-Snare Noise
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Power Kick 2
-	DACKit_row 0, 0, 0, dFinalFightMetalCrash_S3D			; Crash Noise + "Woo!"
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0			; Quick Hit
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Kick + "Hey!"
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Power Kick Hit
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Low Power Kick Hit
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Lower Power Kick Hit
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0			; Lowest Power Kick Hit
+	kit	dSnareS3,		dSnare_S1			; Snare
+	kit	dSnare,			dSnare_S1			; Snare (S1/S2 id)
+	kit	dMuffledSnare,		dSnare_S1			; Muffled snare
+	kit	dTightSnare,		dSnare_S1			; Tight snare
+	kit	dMidpitchSnare,		dSnare_S1			; Mid-pitch snare
+	kit	dLooseSnare,		dSnare_S1			; Loose snare
+	kit	dLooserSnare,		dSnare_S1			; Looser snare
+	kit	dQuickLooseSnare,	dSnare_S1			; Quick loose snare
+	kit	dGlassCrashSnare,	dSnare_S1			; Glass crash snare
+	kit	dOddSnareKick,		dSnare_S1			; Snare + kick
+	kit	dDanceSnare,		dSnare_S1			; Dance snare
+	kit	dSnareGo,		dSnare_S1			; Snare + "Go!"
+	kit	dLooseSnareNoise,	dSnare_S1			; Loose-snare noise
+	kit	dQuickHit,		dSnare_S1			; Quick hit
 
-	; Sonic 3D extras. S3D keeps them; other kits use a plain drum.
-	DACKit_row dSnare_S1, dSnare_S2, dSnare_S1P, 0		; Final Fight Metal Crash
-	DACKit_row dKick_S1, dKick_S2, dKick_S1P, 0		; Intro Kick
+	kit	dTimpani,		dTimpani_S1			; Timpani
+	kit	dHiTimpaniS3,		dHiTimpani_S1			; Hi-timpani
+	kit	dHiTimpani,		dHiTimpani_S1			; Hi-timpani (S1/S2 id)
+	kit	dMidTimpaniS3,		dMidTimpani_S1			; Mid-timpani
+	kit	dMidTimpani,		dMidTimpani_S1			; Mid-timpani (S1/S2 id)
+	kit	dLowTimpaniS3,		dLowTimpani_S1			; Low-timpani
+	kit	dLowTimpani,		dLowTimpani_S1			; Low-timpani (S1/S2 id)
+	kit	dVLowTimpani,		dVLowTimpani_S1			; Very low-timpani
 
-	; Sonic 3 alone claps.
-	DACKit_row dSnare_S1, dClap_S2, dSnare_S1P, 0		; Echoed Clap Hit (S3)
-	DACKit_row dSnare_S1, dClap_S2, dSnare_S1P, 0		; Lower Echoed Clap Hit (S3)
+	kit	dHighTom,		dHiTom_S2			; Hi-tom
+	kit	dMidTomS3,		dMidTom_S2			; Mid-tom
+	kit	dLowTomS3,		dLowTom_S2			; Low-tom
+	kit	dFloorTomS3,		dFloorTom_S2			; Floor tom
+	kit	dElectricHighTom,	dHiTom_S2			; Electric hi-tom
+	kit	dElectricMidTom,	dMidTom_S2			; Electric mid-tom
+	kit	dElectricLowTom,	dLowTom_S2			; Electric low-tom
+	kit	dElectricFloorTom,	dFloorTom_S2			; Electric floor tom
+	kit	dPowerTom,		dMidTom_S2			; Power tom
+	kit	dHiHitDrum,		dHiTom_S2			; Hi-hit drum
+	kit	dLowHitDrum,		dLowTom_S2			; Low-hit drum
 
-	; Sonic 1 prototype recordings. S1P keeps them.
-	DACKit_row dKick_S1, dKick_S2, 0, dKick_S3			; Kick
-	DACKit_row dSnare_S1, dSnare_S2, 0, dSnare_S3			; Snare
-	DACKit_row dTimpani_S1, dTimpani_S2, 0, dMidTimpani_S3		; Timpani
-	DACKit_row dHiTimpani_S1, dHiTimpani_S2, 0, dHiTimpani_S3	; Hi-Timpani
-	DACKit_row dMidTimpani_S1, dMidTimpani_S2, 0, dMidTimpani_S3	; Mid-Timpani
-	DACKit_row dLowTimpani_S1, dLowTimpani_S2, 0, dLowTimpani_S3	; Low-Timpani
-	DACKit_row dVLowTimpani_S1, dVLowTimpani_S2, 0, dLowTimpani_S3	; Very Low-Timpani
-DACKit_Maps_End:
+	kit	dClapS3,		dClap_S2			; Clap
+	kit	dEchoedClapHit,		dClap_S2			; Echoed clap hit
+	kit	dLowerEchoedClapHit,	dClap_S2			; Lower echoed clap hit
+	kit	dEchoedClapHit_S3,	dClap_S2			; Echoed clap hit (S3)
+	kit	dLowerEchoedClapHit_S3,	dClap_S2			; Lower echoed clap hit (S3)
 
-DACKit__Entries = (DACKit_Maps_End-DACKit_Maps)/4
-	if DACKit__Entries<>(dacE0.id-$81)
-		fatal "DAC kit cycle map is out of sync with MegaPCM_DAC_Table"
-	endif
+	kit	dScratchS3,		dScratch_S2			; Scratch
 
+	kit	dHiWoodBlock,		dHighBongo_S2			; Hi-wood block
+	kit	dLowWoodBlock,		dLowBongo_S2			; Low-wood block
+	dc.b	0
+	even
+
+; ---------------------------------------------------------------
+; S1P — Sonic 1 prototype pitches, Sonic 2 extras for the rest
+; ---------------------------------------------------------------
+; Kick, snare, and timpani use the slower prototype rates.
+; Clap, scratch, toms, and bongos are the same Sonic 2 samples as S12.
+DACKit_ListS1P:
+	kit	dKickS3,		dKick_S1P			; Kick
+	kit	dKick,			dKick_S1P			; Kick (S1/S2 id)
+	kit	dPowerKick,		dKick_S1P			; Power kick
+	kit	dGlassCrashKick,	dKick_S1P			; Glass crash kick
+	kit	dKickExtraBass,		dKick_S1P			; Bassy kick
+	kit	dLooseKick,		dKick_S1P			; Loose kick
+	kit	dModLooseKick,		dKick_S1P			; Mod loose kick
+	kit	dHipHopHitKick,		dKick_S1P			; Hip hop hit kick
+	kit	dHipHopHitPowerKick,	dKick_S1P			; Hip hop power kick
+	kit	dDanceStyleKick,	dKick_S1P			; Dance-style kick
+	kit	dHipHopHitKick2,	dKick_S1P			; Hip hop hit kick 2
+	kit	dPowerKick2,		dKick_S1P			; Power kick 2
+	kit	dKickHey,		dKick_S1P			; Kick + "Hey!"
+	kit	dPowerKickHit,		dKick_S1P			; Power kick hit
+	kit	dLowPowerKickHit,	dKick_S1P			; Low power kick hit
+	kit	dLowerPowerKickHit,	dKick_S1P			; Lower power kick hit
+	kit	dLowestPowerKickHit,	dKick_S1P			; Lowest power kick hit
+
+	kit	dSnareS3,		dSnare_S1P			; Snare
+	kit	dSnare,			dSnare_S1P			; Snare (S1/S2 id)
+	kit	dMuffledSnare,		dSnare_S1P			; Muffled snare
+	kit	dTightSnare,		dSnare_S1P			; Tight snare
+	kit	dMidpitchSnare,		dSnare_S1P			; Mid-pitch snare
+	kit	dLooseSnare,		dSnare_S1P			; Loose snare
+	kit	dLooserSnare,		dSnare_S1P			; Looser snare
+	kit	dQuickLooseSnare,	dSnare_S1P			; Quick loose snare
+	kit	dGlassCrashSnare,	dSnare_S1P			; Glass crash snare
+	kit	dOddSnareKick,		dSnare_S1P			; Snare + kick
+	kit	dDanceSnare,		dSnare_S1P			; Dance snare
+	kit	dSnareGo,		dSnare_S1P			; Snare + "Go!"
+	kit	dLooseSnareNoise,	dSnare_S1P			; Loose-snare noise
+	kit	dQuickHit,		dSnare_S1P			; Quick hit
+
+	kit	dTimpani,		dTimpani_S1P			; Timpani
+	kit	dHiTimpaniS3,		dHiTimpani_S1P			; Hi-timpani
+	kit	dHiTimpani,		dHiTimpani_S1P			; Hi-timpani (S1/S2 id)
+	kit	dMidTimpaniS3,		dMidTimpani_S1P			; Mid-timpani
+	kit	dMidTimpani,		dMidTimpani_S1P			; Mid-timpani (S1/S2 id)
+	kit	dLowTimpaniS3,		dLowTimpani_S1P			; Low-timpani
+	kit	dLowTimpani,		dLowTimpani_S1P			; Low-timpani (S1/S2 id)
+	kit	dVLowTimpani,		dVLowTimpani_S1P		; Very low-timpani
+
+	kit	dHighTom,		dHiTom_S2			; Hi-tom
+	kit	dMidTomS3,		dMidTom_S2			; Mid-tom
+	kit	dLowTomS3,		dLowTom_S2			; Low-tom
+	kit	dFloorTomS3,		dFloorTom_S2			; Floor tom
+	kit	dElectricHighTom,	dHiTom_S2			; Electric hi-tom
+	kit	dElectricMidTom,	dMidTom_S2			; Electric mid-tom
+	kit	dElectricLowTom,	dLowTom_S2			; Electric low-tom
+	kit	dElectricFloorTom,	dFloorTom_S2			; Electric floor tom
+	kit	dPowerTom,		dMidTom_S2			; Power tom
+	kit	dHiHitDrum,		dHiTom_S2			; Hi-hit drum
+	kit	dLowHitDrum,		dLowTom_S2			; Low-hit drum
+
+	kit	dClapS3,		dClap_S2			; Clap
+	kit	dEchoedClapHit,		dClap_S2			; Echoed clap hit
+	kit	dLowerEchoedClapHit,	dClap_S2			; Lower echoed clap hit
+	kit	dEchoedClapHit_S3,	dClap_S2			; Echoed clap hit (S3)
+	kit	dLowerEchoedClapHit_S3,	dClap_S2			; Lower echoed clap hit (S3)
+
+	kit	dScratchS3,		dScratch_S2			; Scratch
+
+	kit	dHiWoodBlock,		dHighBongo_S2			; Hi-wood block
+	kit	dLowWoodBlock,		dLowBongo_S2			; Low-wood block
+	dc.b	0
 	even
 
 ; ---------------------------------------------------------------------------
-; Substitute d2.b for the current kit. Rests and the Sega chant pass
-; through. Does not start, stop, or rewrite a sample.
+; Substitute d2.b from the current kit's list. No list entry means
+; leave d2 alone. Does not start, stop, or rewrite a playing sample.
 ; ---------------------------------------------------------------------------
 DAC_ApplyKit:
-	tst.b	(DAC_DrumKit).w
-	beq.s	.keep
-	movem.l	d0-d1/a0,-(sp)
 	moveq	#0,d0
 	move.b	(DAC_DrumKit).w,d0
 	cmpi.b	#DACKit__Last,d0
-	bhi.s	.pop
-	moveq	#0,d1
-	move.b	d2,d1
-	subi.w	#$81,d1
-	bcs.s	.pop
-	cmp.w	#DACKit__Entries,d1
-	bhs.s	.pop
-	lsl.w	#2,d1
-	add.w	d1,d0
-	subq.w	#1,d0
-	lea	(DACKit_Maps).l,a0
-	move.b	(a0,d0.w),d0
+	bhi.s	.keep
+	movem.l	d0-d1/a0,-(sp)
+	lea	(DACKit_Lists).l,a0
+	lsl.w	#2,d0
+	movea.l	(a0,d0.w),a0
+
+.walk:
+	move.b	(a0)+,d1
 	beq.s	.pop
-	move.b	d0,d2
+	cmp.b	d1,d2
+	beq.s	.hit
+	addq.w	#1,a0
+	bra.s	.walk
+
+.hit:
+	move.b	(a0),d2
+
 .pop:
 	movem.l	(sp)+,d0-d1/a0
+
 .keep:
 	rts
 ; End of function DAC_ApplyKit

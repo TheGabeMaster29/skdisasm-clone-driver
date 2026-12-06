@@ -10539,10 +10539,8 @@ LevelSelect_StampDrumKit:
 	codepage LEVELSELECT
 DrumKit_Names:
 		dc.b "S3K"
-		dc.b "S1 "
-		dc.b "S2 "
+		dc.b "S12"
 		dc.b "S1P"
-		dc.b "S3D"
 	restore
 	even
 
