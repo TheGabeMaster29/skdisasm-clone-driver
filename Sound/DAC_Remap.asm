@@ -20,9 +20,9 @@
 ; the sample already playing alone. Prototype sample names:
 ;	dKick_S1P dSnare_S1P dTimpani_S1P dHiTimpani_S1P
 ;	dMidTimpani_S1P dLowTimpani_S1P dVLowTimpani_S1P
-;	dGoSnare_S2 is the S2-rate snare mixed with "Go!" at full dGo level.
-;	The S2 kit uses it for dSnareGo. dGoSnare_S1P is the same mix with
-;	the snare at the prototype pitch. Retail S3K keeps dSnareGo_S3.
+;	dGoSnare_S2 is the S2-rate snare at full level mixed with "Go!"
+;	at full dGo level. The S2 kit uses it for dSnareGo. dGoSnare_S1P
+;	is that mix with the snare at the prototype pitch. S3K keeps dSnareGo_S3.
 
 	if SMPS_S3DACSamples||SMPS_SKDACSamples||SMPS_S3DDACSamples
 ; Sonic 3, Sonic & Knuckles, and Sonic 3D Blast
