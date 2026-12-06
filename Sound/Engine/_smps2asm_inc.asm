@@ -419,23 +419,6 @@ smpsStop macro
 	dc.b	$FF,$10
 	endm
 
-; Sonic 3 spindash charge. No parameter byte. SMPS_SpindashChargeMode.
-smpsSpindashRev macro
-	if SMPS_EnableSpinDashSFX
-		dc.b	$FF,$24
-	else
-		fatal "Go set SMPS_EnableSpinDashSFX to 1."
-	endif
-	endm
-
-smpsResetSpindashRev macro
-	if SMPS_EnableSpinDashSFX
-		dc.b	$FF,$25
-	else
-		fatal "Go set SMPS_EnableSpinDashSFX to 1."
-	endif
-	endm
-
 ; F3xx - PSG waveform to xx
 smpsPSGform macro form
 	dc.b	$FF,$11,form

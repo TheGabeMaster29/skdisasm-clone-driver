@@ -1,17 +1,17 @@
 ; ---------------------------------------------------------------------------
 ; Driver options. Level-select background and font. No control-guide footer.
-; Kit, spindash, and the three SMPS switches update RAM immediately.
+; Kit and the three SMPS switches update RAM immediately.
 ; SRAM is written once, when leaving the menu. The sound test id stays
 ; in Sound_test_sound and is not saved.
 ;
-; Rows: drum kit, spindash, Z80 No Attack, Delay First Frame, enable FM6, sound test, back.
+; Rows: drum kit, Z80 No Attack, Delay First Frame, enable FM6, sound test, back.
 ; Start leaves the list unless the cursor is on BACK. B still leaves from any
 ; row except Sound Test, where it steps the high digit down.
 ; ---------------------------------------------------------------------------
 
-SoundOpt_SoundTest = 5
-SoundOpt_Back = 6
-SoundOpt_Rows = 7
+SoundOpt_SoundTest = 4
+SoundOpt_Back = 5
+SoundOpt_Rows = 6
 SoundOpt_LabelCol = 10
 SoundOpt_ValueCol = 28
 SoundOpt_RowWidth = 22
@@ -228,13 +228,11 @@ SoundOptions_Adjust:
 		beq.s	SoundOptions_AdjustDone
 		tst.b	d0
 		beq.s	SoundOptions_Kit
-		cmpi.b	#1,d0
-		beq.w	SoundOptions_Charge
 		lea	(Clone_Driver_RAM+SMPS_RAM.v_smps_no_attack).w,a1
-		cmpi.b	#2,d0
+		cmpi.b	#1,d0
 		beq.s	SoundOptions_Flip
 		lea	(Clone_Driver_RAM+SMPS_RAM.v_smps_delay_frame).w,a1
-		cmpi.b	#3,d0
+		cmpi.b	#2,d0
 		beq.s	SoundOptions_Flip
 		lea	(Clone_Driver_RAM+SMPS_RAM.v_smps_enable_fm6).w,a1
 		bra.s	SoundOptions_Flip
@@ -248,19 +246,6 @@ SoundOptions_Flip:
 		andi.b	#button_left_mask|button_right_mask,d1
 		beq.s	.done
 		eori.b	#1,(a1)
-
-.done:
-		rts
-; ---------------------------------------------------------------------------
-
-SoundOptions_Charge:
-		move.b	(Ctrl_1_pressed).w,d1
-		andi.b	#button_left_mask|button_right_mask,d1
-		beq.s	.done
-		move.b	(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w,d0
-		eori.b	#1,d0
-		andi.b	#1,d0
-		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w
 
 .done:
 		rts
@@ -364,21 +349,12 @@ SoundOptions_StampValues:
 		bsr.w	SoundOptions_ValueAt
 		bsr.w	SoundOptions_Copy3
 		moveq	#0,d0
-		move.b	(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w,d0
-		andi.b	#1,d0
-		bsr.w	SoundOptions_NameOff
-		lea	(Charge_Names).l,a0
-		lea	(a0,d0.w),a0
-		moveq	#1,d0
-		bsr.w	SoundOptions_ValueAt
-		bsr.w	SoundOptions_Copy3
-		moveq	#0,d0
 		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_no_attack).w,d0
 		andi.b	#1,d0
 		bsr.w	SoundOptions_NameOff
 		lea	(OnOff_Names).l,a0
 		lea	(a0,d0.w),a0
-		moveq	#2,d0
+		moveq	#1,d0
 		bsr.w	SoundOptions_ValueAt
 		bsr.w	SoundOptions_Copy3
 		moveq	#0,d0
@@ -387,7 +363,7 @@ SoundOptions_StampValues:
 		bsr.w	SoundOptions_NameOff
 		lea	(OnOff_Names).l,a0
 		lea	(a0,d0.w),a0
-		moveq	#3,d0
+		moveq	#2,d0
 		bsr.w	SoundOptions_ValueAt
 		bsr.w	SoundOptions_Copy3
 		moveq	#0,d0
@@ -396,7 +372,7 @@ SoundOptions_StampValues:
 		bsr.w	SoundOptions_NameOff
 		lea	(OnOff_Names).l,a0
 		lea	(a0,d0.w),a0
-		moveq	#4,d0
+		moveq	#3,d0
 		bsr.w	SoundOptions_ValueAt
 		bsr.w	SoundOptions_Copy3
 		moveq	#SoundOpt_SoundTest,d0
@@ -511,11 +487,10 @@ SoundOptions_DrawRow:
 
 ; ---------------------------------------------------------------------------
 SoundOptions_Lines:
-		dc.b	8,10,12,14,16,18,20
+		dc.b	8,10,12,14,16,18
 		even
 SoundOptions_Text:
 		levselstr "DRUM KIT"
-		levselstr "SPINDASH"
 		levselstr "Z80 No Attack"
 		levselstr "Delay First Frame"
 		levselstr "ENABLE FM6"
@@ -528,9 +503,6 @@ DrumKit_Names:
 		dc.b "S3K"
 		dc.b "S2 "
 		dc.b "S1P"
-Charge_Names:
-		dc.b "S3 "
-		dc.b "S2 "
 OnOff_Names:
 		dc.b "OFF"
 		dc.b "ON "

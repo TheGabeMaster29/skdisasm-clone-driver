@@ -15817,15 +15817,8 @@ DriverOptions_Load:
 		lea	(SRAM_driver_kit).l,a0
 		movep.w	0(a0),d0
 		cmpi.b	#DACKit__Last,d0
-		bhi.s	.charge
-		move.b	d0,(DAC_DrumKit).w
-
-.charge:
-		lea	(SRAM_driver_charge).l,a0
-		movep.w	0(a0),d0
-		cmpi.b	#SMPS_SpindashCharge_S3,d0
 		bhi.s	.flags
-		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w
+		move.b	d0,(DAC_DrumKit).w
 
 .flags:
 		lea	(SRAM_driver_noattack).l,a0
@@ -15871,10 +15864,6 @@ DriverOptions_Save:
 		moveq	#0,d0
 		move.b	(DAC_DrumKit).w,d0
 		lea	(SRAM_driver_kit).l,a0
-		movep.w	d0,0(a0)
-		moveq	#0,d0
-		move.b	(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w,d0
-		lea	(SRAM_driver_charge).l,a0
 		movep.w	d0,0(a0)
 		moveq	#0,d0
 		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_no_attack).w,d0
