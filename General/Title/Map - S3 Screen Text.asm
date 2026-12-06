@@ -3,6 +3,7 @@ Map_TitleScreenText_:
 		dc.w word_4CD0-Map_TitleScreenText_
 		dc.w word_4CFC-Map_TitleScreenText_
 		dc.w word_4D16-Map_TitleScreenText_
+		dc.w Map_Title_Sound-Map_TitleScreenText_
 word_4CA4:	dc.w 7
 		dc.b    0,  $C, $20,   0,   0,   0
 		dc.b    0,  $C, $20,   4,   0, $20
@@ -28,3 +29,9 @@ word_4D16:	dc.w 3
 		dc.b    0,   0,   0, $26,   0,   0
 		dc.b    0,  $C,   0, $27,   0, $10
 		dc.b    0,  $C,   0, $2B,   0, $38
+; SOUND, cropped from the left of the SOUND TEST button (tiles $18-$1D)
+; so the letters and the underline under them stay, and TEST is left out.
+Map_Title_Sound:	dc.w 3
+		dc.b    8,  $C, $20, $18,   0,   0
+		dc.b    8,   4, $20, $1C,   0, $20
+		dc.b    8,   4, $20, $24, $FF, $EC

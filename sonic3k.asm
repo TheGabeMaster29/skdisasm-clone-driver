@@ -46,9 +46,11 @@ FixBugs = 1
 AlwaysEnableCheats = 0
 ; If 1, the level-select and debug cheats are on from the title screen.
 ; The retail title code that would enter them is still dummied out (it returns
-; immediately). With this set, the title menu has a third option: highlight it
-; and press Start to open the level select. Hold A and press Start to open it
-; from either menu choice. Debug mode is available in a level (press B).
+; immediately). When the level select flag is set, the S3 title menu grows
+; two choices past Competition: Sound Test, then SOUND. SOUND is the left
+; half of the Sound Test button art and opens the driver options menu.
+; Hold A and press Start on the S&K title to open level select from either
+; of the first two choices. Debug mode is available in a level (press B).
 
 ;Size_of_Snd_driver_guess = $E00
 ;Size_of_Snd_driver2_guess = $690
@@ -486,6 +488,7 @@ GameMode_CompetitionResults:	gmptr Competition_Results		; $44
 GameMode_SpecialStageResults:	gmptr SpecialStage_Results		; $48
 GameMode_SaveScreen:		gmptr SaveScreen			; $4C
 GameMode_TimeAttackRecords:	gmptr TimeAttack_Records		; $50
+GameMode_SoundOptions:		gmptr SoundOptions			; $54
 ; ---------------------------------------------------------------------------
 
 JumpToSegaScreen:
@@ -5354,6 +5357,7 @@ Sega_Screen:
 
 Title_Screen:
 
+		clr.b	(Sound_options_source).w	; a soft reset must not skip the level select music
 		moveq	#signextendB(mus_Stop),d0	; mus_FadeOut
 		bsr.w	Play_Music			; Fade music if any is playing
 
@@ -5621,7 +5625,17 @@ loc_4264:
 ; ---------------------------------------------------------------------------
 
 loc_4270:
+		subq.b	#1,d0
+		bne.s	Title_OpenSoundOptions
 		move.b	#GameMode_LevelSelect,(Game_mode).w		; Game Mode 28 is the level select
+		rts
+; ---------------------------------------------------------------------------
+
+Title_OpenSoundOptions:
+		clr.b	(Sound_options_cursor).w
+		clr.b	(Sound_options_source).w	; back out returns through the Sega logo
+		clr.b	(Title_screen_option).w		; title object keeps only bit 0, so 3 would come back as Competition
+		move.b	#GameMode_SoundOptions,(Game_mode).w
 		rts
 ; ---------------------------------------------------------------------------
 
@@ -6140,8 +6154,8 @@ Obj_TitleSelection_Main:
 		beq.s	loc_4AAE
 		subq.b	#1,d2
 		bcc.s	loc_4AAE
-		move.b	#2,d2
-		tst.b	(Level_select_flag).w		; If level select is on, maximum choices are 3
+		move.b	#3,d2				; SOUND, under Sound Test
+		tst.b	(Level_select_flag).w		; flag adds Sound Test and SOUND
 		bne.s	loc_4AAE
 		move.b	#1,d2
 
@@ -6154,12 +6168,17 @@ loc_4AAE:
 		andi.b	#1,d2
 
 loc_4AC0:
-		cmpi.b	#3,d2
+		cmpi.b	#4,d2
 		blo.s	loc_4AC8
 		moveq	#0,d2
 
 loc_4AC8:
 		move.b	d2,mapping_frame(a0)
+		cmpi.b	#3,d2
+		blo.s	Title_SelectionFrame
+		move.b	#4,mapping_frame(a0)		; cropped SOUND art, not the copyright frame
+
+Title_SelectionFrame:
 		move.b	d2,(Title_screen_option).w
 		andi.b	#3,d0
 		beq.s	loc_4ADE
@@ -9972,7 +9991,9 @@ LevelSelect_S2Options:
 
 		restore
 
-		bsr.w	LevelSelect_StampDrumKit
+		; Sound Options is not a zone. Drop the act number beside it.
+		move.w	#make_art_tile(' ',0,0),(RAM_start+planeLocH28($25,$19)).l
+		move.w	#make_art_tile(' ',0,0),(RAM_start+planeLocH28($25,$1A)).l
 
 		; Send our built plane map to VRAM
 		lea	(RAM_start).l,a1
@@ -10007,8 +10028,14 @@ loc_7BE4:
 		move.l	(a1),(a2)+
 		clr.l	(a1)+
 		dbf	d1,loc_7BE4
+		cmpi.b	#2,(Sound_options_source).w
+		beq.s	LevelSelect_KeepMusic
 		moveq	#signextendB(mus_DataSelect),d0
 		jsr	(Play_Music).l
+		bra.s	LevelSelect_MusicDone
+LevelSelect_KeepMusic:
+		clr.b	(Sound_options_source).w	; came back from sound options; leave the track running
+LevelSelect_MusicDone:
 		move.w	#(30*60)-1,(Demo_timer).w
 		clr.w	(Competition_mode).w
 		clr.l	(Camera_X_pos).w
@@ -10063,6 +10090,8 @@ LevelSelect_Main:	; routine running during level select
 ; ---------------------------------------------------------------------------
 
 LevelSelect_PressStart:
+		cmpi.w	#$21,(Level_select_option).w
+		beq.w	LevelSelect_OpenSoundOptions
 		tst.w	(SK_alone_flag).w
 		beq.s	loc_7CA0
 		cmpi.w	#3,(Player_option).w
@@ -10144,11 +10173,18 @@ LS_Level_Order:
 		dc.w $4000	; Special Stage 1
 		dc.w $4001	; Special Stage 2
 		dc.w $FFFF	; Sound Test
-		dc.w $5555	; Drum kit (start does not launch a level)
+		dc.w $5555	; Sound Options (start opens the menu; it is not a level)
 ; ---------------------------------------------------------------------------
 
 LevelSelect_Return:
 		move.b	#GameMode_SegaScreen,(Game_mode).w
+		rts
+; ---------------------------------------------------------------------------
+
+LevelSelect_OpenSoundOptions:
+		clr.b	(Sound_options_cursor).w
+		move.b	#1,(Sound_options_source).w	; back out returns here, and the track keeps playing
+		move.b	#GameMode_SoundOptions,(Game_mode).w
 		rts
 ; ---------------------------------------------------------------------------
 
@@ -10271,10 +10307,7 @@ loc_7EA4:
 
 LevSelControls_CheckLR:
 		cmpi.w	#$20,(Level_select_option).w		; are we in the sound test?
-		beq.s	LevSelControls_SoundTest
-		cmpi.w	#$21,(Level_select_option).w		; drum kit row?
 		bne.w	LevSelControls_SwitchSide	; no
-		bra.w	LevSelControls_DrumKit
 LevSelControls_SoundTest:
 		move.w	(Sound_test_sound).w,d0
 		move.b	(Ctrl_1_pressed).w,d1
@@ -10315,46 +10348,6 @@ locret_7F06:
 		rts
 ; ---------------------------------------------------------------------------
 
-; Left/right cycle the drum kit. The song keeps playing; the driver
-; uses the new kit on the next drum hit and does not restart the one
-; already streaming. Right walks S1P, S2, S3K. Boot RAM is 0, so the
-; row still opens on S3K.
-LevSelControls_DrumKit:
-		moveq	#0,d0
-		move.b	(DAC_DrumKit).w,d0
-		cmpi.b	#DACKit__Last,d0
-		bls.s	.known
-		moveq	#DACKit_S3K,d0
-
-.known:
-		move.b	(Ctrl_1_pressed).w,d1
-		btst	#button_left,d1
-		beq.s	.right
-		move.b	DrumKit_Prev(pc,d0.w),d0
-
-.right:
-		btst	#button_right,d1
-		beq.s	.store
-		move.b	DrumKit_Next(pc,d0.w),d0
-
-.store:
-		move.b	d0,(DAC_DrumKit).w
-		bsr.w	LevelSelect_StampDrumKit
-		bra.w	LevelSelect_PickCharacterNumber
-; ---------------------------------------------------------------------------
-; Right: S1P -> S2 -> S3K -> S1P. Indexed by the current kit id.
-DrumKit_Next:
-		dc.b	DACKit_S1P	; S3K
-		dc.b	DACKit_S3K	; S2
-		dc.b	DACKit_S12	; S1P
-		even
-DrumKit_Prev:
-		dc.b	DACKit_S12	; S3K
-		dc.b	DACKit_S1P	; S2
-		dc.b	DACKit_S3K	; S1P
-		even
-; ---------------------------------------------------------------------------
-
 LevSelControls_SwitchSide:
 		move.b	(Ctrl_1_pressed).w,d1
 		andi.b	#button_left_mask|button_right_mask,d1
@@ -10386,7 +10379,7 @@ LevelSelect_SwitchTable:
 		dc.b $1F	; 13
 		dc.b $20	; 14
 		dc.b $20	; 15
-		dc.b $21	; 16	; SOZ -> drum kit
+		dc.b $21	; 16	; SOZ -> sound options
 		dc.b $21	; 17
 		dc.b 0		; 18
 		dc.b 1		; 19
@@ -10403,7 +10396,7 @@ LevelSelect_SwitchTable:
 		dc.b $C		; 30
 		dc.b $D		; 31
 		dc.b $E		; 32
-		dc.b $10	; 33	; drum kit -> SOZ act 1
+		dc.b $10	; 33	; sound options -> SOZ act 1
 		dc.b $10	; 34
 		dc.b $11	; 35
 ; ---------------------------------------------------------------------------
@@ -10518,48 +10511,6 @@ loc_8036:
 		rts
 ; End of function LevelSelect_DrawSoundNumber
 
-; ---------------------------------------------------------------------------
-; Write the current kit name into the level select plane map.
-; Three tiles sit in the highlight, so recoloring the row shows them.
-; ---------------------------------------------------------------------------
-LevelSelect_StampDrumKit:
-		clr.w	(RAM_start+planeLocH28($25,$19)).l	; drop the act '1'
-		clr.w	(RAM_start+planeLocH28($25,$1A)).l	; drop the act '2'
-		moveq	#0,d0
-		move.b	(DAC_DrumKit).w,d0
-		cmpi.b	#DACKit__Last,d0
-		bls.s	.named
-		moveq	#0,d0
-
-.named:
-		move.w	d0,d1
-		add.w	d0,d0
-		add.w	d1,d0				; kit * 3
-		lea	DrumKit_Names(pc),a0
-		lea	(a0,d0.w),a0
-		lea	(RAM_start+planeLocH28($22,$19)).l,a1
-		moveq	#3-1,d1
-
-.char:
-		moveq	#0,d0
-		move.b	(a0)+,d0
-		move.w	d0,(a1)+
-		dbf	d1,.char
-		rts
-; End of function LevelSelect_StampDrumKit
-
-	save
-	codepage LEVELSELECT
-; The 2P options font has digits, A-Z, space, *, @, colon, and period.
-; It has no slash and no plus, so "S1 / S2" and "S1P + S2" cannot be drawn.
-; The combined kit is labeled "S2" and the prototype kit stays "S1P".
-DrumKit_Names:
-		dc.b "S3K"
-		dc.b "S2 "
-		dc.b "S1P"
-	restore
-	even
-
 	; LevelSelect_DrawIcon and LevSel_IconTable used to be here
 
 ; ---------------------------------------------------------------------------
@@ -10599,7 +10550,7 @@ LevSel_MarkTable:	; 4 bytes per level select entry
 		dc.b  $13, $2C, $13, $4A
 		dc.b  $13, $2C, $14, $4A
 		dc.b  $16, $2C, $16, $4A
-		dc.b  $19, $2C,   0,   0	; drum kit, one row, no act number
+		dc.b  $19, $2C,   0,   0	; sound options, one row, no act number
 LevSel_MappingOffsets:
 		dc.w planeLocH28(3,1)
 		dc.w planeLocH28(3,4)
@@ -10637,7 +10588,7 @@ LevelSelectText:
 		levselstr "BONUS"
 		levselstr "SPECIAL STAGE"
 		levselstr "SOUND TEST  *"
-		levselstr "DRUM KIT"
+		levselstr "SOUND OPTIONS"
 		even
 AniPLC_SONICMILES: zoneanimstart
 	; Sonic/Miles animated background
@@ -15708,10 +15659,69 @@ loc_C252:
 loc_C256:
 		clr.w	(Dataselect_nosave_player).w
 		move.b	#1,(Dataselect_entry).w
+		bsr.w	DriverOptions_Load
 
 locret_C260:
 		rts
 ; End of function SRAM_Load
+
+
+; =============== S U B R O U T I N E =======================================
+
+; Read the driver options from the unused SRAM tail. A missing signature
+; leaves the live RAM values alone. The sound test id is not in this block.
+
+DriverOptions_Load:
+		move.w	sr,-(sp)
+		ori.w	#$0700,sr
+		move.b	#1,(SRAM_access_flag).l
+		lea	(SRAM_driver_magic).l,a0
+		movep.w	0(a0),d0
+		cmpi.w	#$534F,d0
+		bne.s	.close
+		lea	(SRAM_driver_kit).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#DACKit__Last,d0
+		bhi.s	.charge
+		move.b	d0,(DAC_DrumKit).w
+
+.charge:
+		lea	(SRAM_driver_charge).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#SMPS_SpindashCharge_S3,d0
+		bhi.s	.close
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w
+
+.close:
+		move.b	#0,(SRAM_access_flag).l
+		move.w	(sp)+,sr
+		rts
+; End of function DriverOptions_Load
+
+
+; =============== S U B R O U T I N E =======================================
+
+; Write the live kit and spindash mode. Does not touch Sound_test_sound.
+
+DriverOptions_Save:
+		move.w	sr,-(sp)
+		ori.w	#$0700,sr
+		move.b	#1,(SRAM_access_flag).l
+		lea	(SRAM_driver_magic).l,a0
+		move.w	#$534F,d0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(DAC_DrumKit).w,d0
+		lea	(SRAM_driver_kit).l,a0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w,d0
+		lea	(SRAM_driver_charge).l,a0
+		movep.w	d0,0(a0)
+		move.b	#0,(SRAM_access_flag).l
+		move.w	(sp)+,sr
+		rts
+; End of function DriverOptions_Save
 
 ; ---------------------------------------------------------------------------
 SaveData_GeneralDefault:
@@ -203611,6 +203621,7 @@ SSLayoutData2_Kos:
 ; Clone sound driver subroutines
 ; ---------------------------------------------------------------------------
 
+		include "General/Sound Options.asm"
 		include "Sound/Engine/Sonic 2 Clone Driver v2.asm"
 
 	if MSUMode

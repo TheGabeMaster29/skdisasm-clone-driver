@@ -9,7 +9,7 @@
 ; The name on the right is the Mega PCM sample to play. A drum that
 ; is not listed keeps the sample DAC_Remap.asm gave it.
 ;
-; The level select stores the kit in DAC_DrumKit. DAC_ApplyKit runs
+; The sound options menu stores the kit in DAC_DrumKit. DAC_ApplyKit runs
 ; only when a new hit is sent. It does not write to the Z80, so the
 ; sample already playing finishes on the old kit.
 ;
