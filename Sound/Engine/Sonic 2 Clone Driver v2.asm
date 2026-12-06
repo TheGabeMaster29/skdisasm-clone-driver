@@ -379,8 +379,32 @@ FMSetFreq:
 .legal:
     endif
 	andi.w	#$7F,d5				; Clear high byte and sign bit
+	move.w	d5,d0
 	add.w	d5,d5
-	move.w	FMFrequencies(pc,d5.w),SMPS_Track.Freq(a5)
+	move.w	FMFrequencies(pc,d5.w),d5
+	; The 96-entry table stores B as the next block's $25E. Sonic 3's Z80
+	; stores that same B as $4C0 in the block below. Hydrocity's small fan
+	; opens on that B and adds $0F to the word every frame for $30 frames,
+	; so the $25E form climbs almost an octave further than the real intro.
+	; Music keeps the table (Mini-Boss is tuned to it). Only an FM effect
+	; is rewritten, and only above the first row: index 0 is not that B.
+	cmpi.w	#12,d0
+	blo.s	.storefreq
+	move.w	d5,d6
+	andi.w	#$7FF,d6
+	cmpi.w	#$025E,d6
+	bne.s	.storefreq
+	move.l	a5,d6
+	sub.l	a6,d6
+	cmpi.w	#SMPS_RAM.v_sfx_fm_tracks,d6
+	blo.s	.storefreq
+	cmpi.w	#SMPS_RAM.v_sfx_fm_tracks_end,d6
+	bhs.s	.storefreq
+	subi.w	#$0800,d5			; Drop one block
+	andi.w	#$F800,d5			; Keep the block bits
+	ori.w	#$04C0,d5			; Z80's B f-number
+.storefreq:
+	move.w	d5,SMPS_Track.Freq(a5)
 	rts
 ; End of function FMSetFreq
 
