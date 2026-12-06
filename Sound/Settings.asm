@@ -24,8 +24,10 @@ SMPS_SpindashCharge_S2		= 0
 ;
 SMPS_SpindashCharge_S3		= 1
 ;	| Retail Sonic 3 / S&K charge. The same sound id always restarts, and it
-;	| ignores SFX priority, so a mash keys the current note off (no total-level
-;	| mute) and attacks again. That cut is the abrupt loop. The rev counter is
+;	| ignores SFX priority. A mash keys the current note off and leaves total
+;	| level alone, then waits one frame before the new attack. That gap is the
+;	| release of whatever was still ringing, including a fade already under
+;	| way. The rev counter is
 ;	| applied by the track: another charge does not clear it, it clears when
 ;	| the track plays out or when any other non-continuous SFX starts, and it
 ;	| stops climbing once the transpose is $10. The track is the short C5 stab.
