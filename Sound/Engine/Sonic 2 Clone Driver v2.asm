@@ -1693,11 +1693,12 @@ Sound_PlaySFX:
 	bmi.s	.sfxpsginitdone			; Branch if yes
 	move.b	#$C0,SMPS_Track.AMSFMSPan(a5)	; AMS/FMS/Panning
 	move.l	d1,SMPS_Track.VoicePtr(a5)	; Voice pointer
-	; Only the Blue Sphere chirp waits a tick. It replaces a note already
-	; sounding on FM5, and Sonic 3 lets that note release before the chirp
-	; attacks. Every other FM effect still strikes on this tick. The short
-	; hits need that: ring drop opens on a 2-tick note and the bumper's low
-	; hit is 3 ticks, and holding those off cuts the attack.
+	; The Blue Sphere chirp and the Sonic 3 spindash charge wait a tick.
+	; Each replaces a note already sounding on FM5, and Sonic 3 lets that
+	; note release before the new attack. Every other FM effect still
+	; strikes on this tick. The short hits need that: ring drop opens on a
+	; 2-tick note and the bumper's low hit is 3 ticks, and holding those
+	; off cuts the attack.
 	; Those other effects still have to cut the note they replace. cfSetVoice
 	; only forces D1L/RR, so a held voice change (the giant ring) can keep
 	; its operators keyed. This effect's first setvoice runs later in this
@@ -1716,14 +1717,19 @@ Sound_PlaySFX:
 .sfx_cut_channel:
 	; d1 is the voice pointer for every channel of this SFX.
     if SMPS_EnableSpinDashSFX
-	; Sonic 3's SFX init only keys the channel off (zKeyOffIfActive). It does
-	; not zero total level first. Mashing the charge therefore chops the note
-	; that is still ringing, then the new attack starts. The Clone / S2 path
-	; below mutes total level before the key off, which swallows that chop.
+	; Sonic 3 updates SFX before it takes the queue, so a retrigger only
+	; keys the channel off (zKeyOffIfActive). Total level stays put, and
+	; the new attack is the next frame. This driver takes the queue first.
+	; A timeout of 1 would attack in this same update: setvoice restores
+	; full volume before the old note can release, so a mash during the
+	; fade cuts the tail off. Wait one tick and leave total level where
+	; the charge had it. The Clone / S2 path below mutes total level, then
+	; keys off, and still attacks on this tick.
 	btst	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)
 	beq.s	.sfx_mute_channel
 	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
 	bne.s	.sfx_mute_channel
+	move.b	#2,SMPS_Track.DurationTimeout(a5)
 	bsr.w	ReleaseFMForSFX			; Key off and clear SSG-EG. d1 is kept.
 	bra.s	.sfx_channel_ready
 .sfx_mute_channel:
@@ -3976,18 +3982,27 @@ SpindashCharge_S3:
 
 	smpsHeaderSFXChannel cFM5, SpindashCharge_S3_FM5, $00, $00
 
+	; Sound test $B8 / retail $AB. The Z80 listing is nC5,$18 with a step
+	; count of 1 and then 24 fades of +2. Step count 1 is halved to 0, so
+	; this driver (like that Z80) adds $1A every frame for the whole note:
+	; about an octave. A few semitones up, that top plus the still-loud tail
+	; is the glitchy echo, and the rev stays put until smpsStop. The rise
+	; below is 12 frames (~5 semitones). The fade reaches the same +48 in
+	; 12 steps and then the rev clears, about half a second after the press
+	; instead of ~1.2s. A restart during that window still climbs one
+	; semitone. sfx_Dash (in-game release) clears it as soon as it plays.
 SpindashCharge_S3_FM5:
 	smpsSpindashRev
 	smpsSetvoice        $00
 	smpsModSet          $01, $01, $1A, $01
-	dc.b	nC5, $18, smpsNoAttack
+	dc.b	nC5, $0C, smpsNoAttack
 	smpsModSet          $00, $00, $00, $00
 	dc.b	$02
 
 SpindashCharge_S3_Loop:
 	dc.b	smpsNoAttack, $02
-	smpsFMAlterVol      $02
-	smpsLoop            $00, $18, SpindashCharge_S3_Loop
+	smpsFMAlterVol      $04
+	smpsLoop            $00, $0C, SpindashCharge_S3_Loop
 	smpsResetSpindashRev
 	smpsStop
 
