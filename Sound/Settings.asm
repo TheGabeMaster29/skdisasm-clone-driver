@@ -14,7 +14,30 @@ SMPS_EnableSpecSFX		= 0
 ;	| If 1, include the Special SFX system. Used by S1's waterfall SFX
 ;
 SMPS_EnableSpinDashSFX		= 1
-;	| If 1, include S2's spin dash SFX pitch system
+;	| If 1, include the spin dash charge SFX pitch system
+;
+SMPS_SpindashCharge_S2		= 0
+;	| Clone Driver / Sonic 2 charge. Each queue of the charge sound raises
+;	| the pitch, up to $C, and a 60-frame timer lets the next one start over
+;	| if the button is left alone. Restarting mutes the FM channel (total
+;	| level, then key off) before the new attack. The track is the G5-to-G6 rev.
+;
+SMPS_SpindashCharge_S3		= 1
+;	| Retail Sonic 3 / S&K charge. The same sound id always restarts, and it
+;	| ignores SFX priority, so a mash keys the current note off (no total-level
+;	| mute) and attacks again. That cut is the abrupt loop. The rev counter is
+;	| applied by the track: another charge does not clear it, it clears when
+;	| the track plays out or when any other non-continuous SFX starts, and it
+;	| stops climbing once the transpose is $10. The track is the short C5 stab.
+;
+SMPS_SpindashChargeMode		= SMPS_SpindashCharge_S3
+;	| Charge behaviour copied into v_spindash_charge_mode when the DAC driver
+;	| loads. Sonic & Knuckles starts on S3: that is the retail charge. The
+;	| G5-to-G6 rev is the Clone Driver stand-in (SMPS_SpindashCharge_S2).
+;	| An in-game toggle writes SMPS_SpindashCharge_S2 or _S3 to
+;	| v_spindash_charge_mode after the load. Both tracks are in the ROM, and
+;	| the next charge uses the stored byte. Write it again after every driver
+;	| load, because the load copies this equate back over the byte.
 ;
 SMPS_EnableContSFX		= 1
 ;	| If 1, include S3K's continuous SFX system
