@@ -10273,7 +10273,7 @@ LevSelControls_CheckLR:
 		cmpi.w	#$20,(Level_select_option).w		; are we in the sound test?
 		beq.s	LevSelControls_SoundTest
 		cmpi.w	#$21,(Level_select_option).w		; drum kit row?
-		bne.s	LevSelControls_SwitchSide	; no
+		bne.w	LevSelControls_SwitchSide	; no
 		bra.w	LevSelControls_DrumKit
 LevSelControls_SoundTest:
 		move.w	(Sound_test_sound).w,d0
