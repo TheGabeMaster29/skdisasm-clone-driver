@@ -8598,6 +8598,12 @@ loc_6BBC:
 		andi.b	#$FF,d0
 
 loc_6BCA:
+		btst	#button_B,d1
+		beq.s	loc_6BD4
+		subi.b	#$10,d0			; B steps the high digit down; A steps it up
+		andi.b	#$FF,d0
+
+loc_6BD4:
 		move.w	d0,(Sound_test_sound).w
 		btst	#button_C,d1
 		beq.s	loc_6BF4
@@ -8611,11 +8617,6 @@ loc_6BCA:
 ; ---------------------------------------------------------------------------
 
 loc_6BF4:
-;		btst	#button_B,d1
-;		beq.s	locret_6C02
-;		moveq	#signextendB(mus_MutePSG),d0
-;		jsr	(Play_Music).l
-
 locret_6C02:
 		rts
 ; ---------------------------------------------------------------------------
