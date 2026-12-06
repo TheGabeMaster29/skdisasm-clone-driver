@@ -3616,16 +3616,6 @@ cfModulationSMPSZ80:
 	move.l	a4,d0
 	swap	d0
 	move.b	d0,SMPS_Track.ModulationPtr+1(a5)	; Save pointer to modulation data
-	; A zero change stops the live bend now and keeps the pitch already
-	; reached. The spindash charge does this on the held note, before the
-	; volume fade. Leaving the old delta running walks the f-number through
-	; the block boundary a few revs up, which is the glitchy tail.
-	tst.b	2(a4)
-	bne.s	.mod_params_live
-	clr.b	SMPS_Track.ModulationWait(a5)
-	clr.b	SMPS_Track.ModulationSpeed(a5)
-	clr.b	SMPS_Track.ModulationDelta(a5)
-.mod_params_live:
 	; Notably, unlike SMPS 68k modulation, the data is not actually copied
 	; (that's saved for zDoModulation/FinishTrackUpdate)
 	addq.w	#4,a4
@@ -3992,18 +3982,27 @@ SpindashCharge_S3:
 
 	smpsHeaderSFXChannel cFM5, SpindashCharge_S3_FM5, $00, $00
 
+	; Sound test $B8 / retail $AB. The Z80 listing is nC5,$18 with a step
+	; count of 1 and then 24 fades of +2. Step count 1 is halved to 0, so
+	; this driver (like that Z80) adds $1A every frame for the whole note:
+	; about an octave. A few semitones up, that top plus the still-loud tail
+	; is the glitchy echo, and the rev stays put until smpsStop. The rise
+	; below is 12 frames (~5 semitones). The fade reaches the same +48 in
+	; 12 steps and then the rev clears, about half a second after the press
+	; instead of ~1.2s. A restart during that window still climbs one
+	; semitone. sfx_Dash (in-game release) clears it as soon as it plays.
 SpindashCharge_S3_FM5:
 	smpsSpindashRev
 	smpsSetvoice        $00
 	smpsModSet          $01, $01, $1A, $01
-	dc.b	nC5, $18, smpsNoAttack
+	dc.b	nC5, $0C, smpsNoAttack
 	smpsModSet          $00, $00, $00, $00
 	dc.b	$02
 
 SpindashCharge_S3_Loop:
 	dc.b	smpsNoAttack, $02
-	smpsFMAlterVol      $02
-	smpsLoop            $00, $18, SpindashCharge_S3_Loop
+	smpsFMAlterVol      $04
+	smpsLoop            $00, $0C, SpindashCharge_S3_Loop
 	smpsResetSpindashRev
 	smpsStop
 
