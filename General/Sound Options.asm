@@ -1,7 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; Driver options. Level-select background and font. No control-guide footer.
-; Kit, spindash, and the three SMPS switches are saved in unused odd SRAM.
-; The sound test id stays in Sound_test_sound.
+; Kit, spindash, and the three SMPS switches update RAM immediately.
+; SRAM is written once, when leaving the menu. The sound test id stays
+; in Sound_test_sound and is not saved.
 ;
 ; Rows: drum kit, spindash, Z80 No Attack, Delay First Frame, enable FM6, sound test, back.
 ; Start leaves the list unless the cursor is on BACK. B still leaves from any
@@ -242,7 +243,6 @@ SoundOptions_Flip:
 		andi.b	#button_left_mask|button_right_mask,d1
 		beq.s	.done
 		eori.b	#1,(a1)
-		jsr	(DriverOptions_Save).l
 
 .done:
 		rts
@@ -256,7 +256,6 @@ SoundOptions_Charge:
 		eori.b	#1,d0
 		andi.b	#1,d0
 		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w
-		jsr	(DriverOptions_Save).l
 
 .done:
 		rts
@@ -284,7 +283,6 @@ SoundOptions_Kit:
 
 .store:
 		move.b	d0,(DAC_DrumKit).w
-		jsr	(DriverOptions_Save).l
 
 .done:
 		rts
