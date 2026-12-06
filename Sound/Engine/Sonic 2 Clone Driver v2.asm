@@ -3616,6 +3616,16 @@ cfModulationSMPSZ80:
 	move.l	a4,d0
 	swap	d0
 	move.b	d0,SMPS_Track.ModulationPtr+1(a5)	; Save pointer to modulation data
+	; A zero change stops the live bend now and keeps the pitch already
+	; reached. The spindash charge does this on the held note, before the
+	; volume fade. Leaving the old delta running walks the f-number through
+	; the block boundary a few revs up, which is the glitchy tail.
+	tst.b	2(a4)
+	bne.s	.mod_params_live
+	clr.b	SMPS_Track.ModulationWait(a5)
+	clr.b	SMPS_Track.ModulationSpeed(a5)
+	clr.b	SMPS_Track.ModulationDelta(a5)
+.mod_params_live:
 	; Notably, unlike SMPS 68k modulation, the data is not actually copied
 	; (that's saved for zDoModulation/FinishTrackUpdate)
 	addq.w	#4,a4

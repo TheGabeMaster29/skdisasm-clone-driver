@@ -76,6 +76,19 @@ SMPS_QueueSound2Local:
 
 ; sub_1370: PlaySound:
 SMPS_QueueSound2:
+    if SMPS_EnableSpinDashSFX
+	; Launching the spindash (sfx_Dash on FM5) is the retail reset. Do it
+	; when the game asks, so a second charge is not still on the rev left
+	; by a tail that has not reached smpsResetSpindashRev. Drop priority so
+	; the dash is not blocked and can take FM5 off the charge.
+	cmpi.b	#sfx_Dash,d0
+	bne.s	.not_spindash_release
+	cmpi.b	#SMPS_SpindashCharge_S3,(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w
+	bne.s	.not_spindash_release
+	clr.b	(Clone_Driver_RAM+SMPS_RAM.v_spindash_pitch).w
+	clr.b	(Clone_Driver_RAM+SMPS_RAM.variables.v_sndprio).w
+.not_spindash_release:
+    endif
 	tst.w	(Clone_Driver_RAM+SMPS_RAM.variables.queue.v_playsnd2).w
 	bne.s	+
 	clr.b	(Clone_Driver_RAM+SMPS_RAM.variables.queue.v_playsnd2+0).w
