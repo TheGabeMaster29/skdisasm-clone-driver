@@ -82,7 +82,7 @@ DACKit_ListS12:
 	kit	dGlassCrashSnare,	dSnare_S1			; Glass crash snare
 	kit	dOddSnareKick,		dSnare_S1			; Snare + kick
 	kit	dDanceSnare,		dSnare_S1			; Dance snare
-	kit	dSnareGo,		dSnare_S1			; Snare + "Go!"
+	kit	dSnareGo,		dGoSnare_S2			; Snare + "Go!" (Launch Base)
 	kit	dLooseSnareNoise,	dSnare_S1			; Loose-snare noise
 	kit	dQuickHit,		dSnare_S1			; Quick hit
 
@@ -155,7 +155,7 @@ DACKit_ListS1P:
 	kit	dGlassCrashSnare,	dSnare_S1P			; Glass crash snare
 	kit	dOddSnareKick,		dSnare_S1P			; Snare + kick
 	kit	dDanceSnare,		dSnare_S1P			; Dance snare
-	kit	dSnareGo,		dSnare_S1P			; Snare + "Go!"
+	kit	dSnareGo,		dGoSnare_S2			; Snare + "Go!" (Launch Base)
 	kit	dLooseSnareNoise,	dSnare_S1P			; Loose-snare noise
 	kit	dQuickHit,		dSnare_S1P			; Quick hit
 

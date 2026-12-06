@@ -16,6 +16,7 @@
 		incdac	Scratch, "Sound/DAC/Sonic 1 & 2/Scratch.pcm"
 		incdac	Tom, "Sound/DAC/Sonic 1 & 2/Tom.pcm"
 		incdac	Bongo, "Sound/DAC/Sonic 1 & 2/Bongo.pcm"
+		incdac	GoSnare, "Sound/DAC/Sonic 1 & 2/GoSnare.pcm"
     endif
 
     if SMPS_S3DACSamples||SMPS_SKDACSamples||SMPS_S3DDACSamples
