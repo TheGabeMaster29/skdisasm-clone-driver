@@ -61,8 +61,6 @@ DACKit_ListS3K:
 DACKit_ListS12:
 	kit	dKickS3,		dKick_S1			; Kick
 	kit	dKick,			dKick_S1			; Kick (S1/S2 id)
-	kit	dPowerKick,		dKick_S1			; Power kick
-	kit	dGlassCrashKick,	dKick_S1			; Glass crash kick
 	kit	dKickExtraBass,		dKick_S1			; Bassy kick
 	kit	dLooseKick,		dKick_S1			; Loose kick
 	kit	dModLooseKick,		dKick_S1			; Mod loose kick
@@ -85,12 +83,10 @@ DACKit_ListS12:
 	kit	dLooseSnare,		dSnare_S1			; Loose snare
 	kit	dLooserSnare,		dSnare_S1			; Looser snare
 	kit	dQuickLooseSnare,	dSnare_S1			; Quick loose snare
-	kit	dGlassCrashSnare,	dSnare_S1			; Glass crash snare
 	kit	dOddSnareKick,		dSnare_S1			; Snare + kick
 	kit	dDanceSnare,		dSnare_S1			; Dance snare
 	kit	dSnareGo,		dGoSnare_S2			; Snare + "Go!" (Launch Base)
-	kit	dLooseSnareNoise,	dSnare_S1			; Loose-snare noise
-	kit	dQuickHit,		dSnare_S1			; Quick hit
+	kit	dQuickHit,		dClap_S2			; Quick hit
 
 	kit	dTimpani,		dTimpani_S1			; Timpani
 	kit	dHiTimpaniS3,		dHiTimpani_S1			; Hi-timpani
@@ -110,8 +106,6 @@ DACKit_ListS12:
 	kit	dElectricLowTom,	dLowTom_S2			; Electric low-tom
 	kit	dElectricFloorTom,	dFloorTom_S2			; Electric floor tom
 	kit	dPowerTom,		dMidTom_S2			; Power tom
-	kit	dHiHitDrum,		dHiTom_S2			; Hi-hit drum
-	kit	dLowHitDrum,		dLowTom_S2			; Low-hit drum
 
 	kit	dClapS3,		dClap_S2			; Clap
 	kit	dEchoedClapHit,		dClap_S2			; Echoed clap hit
@@ -137,8 +131,6 @@ DACKit_ListS12:
 DACKit_ListS1P:
 	kit	dKickS3,		dKick_S1P			; Kick
 	kit	dKick,			dKick_S1P			; Kick (S1/S2 id)
-	kit	dPowerKick,		dKick_S1P			; Power kick
-	kit	dGlassCrashKick,	dKick_S1P			; Glass crash kick
 	kit	dKickExtraBass,		dKick_S1P			; Bassy kick
 	kit	dLooseKick,		dKick_S1P			; Loose kick
 	kit	dModLooseKick,		dKick_S1P			; Mod loose kick
@@ -160,12 +152,9 @@ DACKit_ListS1P:
 	kit	dLooseSnare,		dSnare_S1P			; Loose snare
 	kit	dLooserSnare,		dSnare_S1P			; Looser snare
 	kit	dQuickLooseSnare,	dSnare_S1P			; Quick loose snare
-	kit	dGlassCrashSnare,	dSnare_S1P			; Glass crash snare
 	kit	dOddSnareKick,		dSnare_S1P			; Snare + kick
 	kit	dDanceSnare,		dSnare_S1P			; Dance snare
 	kit	dSnareGo,		dGoSnare_S1P			; Snare + "Go!" (Launch Base, proto snare)
-	kit	dLooseSnareNoise,	dSnare_S1P			; Loose-snare noise
-	kit	dQuickHit,		dSnare_S1P			; Quick hit
 
 	kit	dTimpani,		dTimpani_S1P			; Timpani
 	kit	dHiTimpaniS3,		dHiTimpani_S1P			; Hi-timpani
