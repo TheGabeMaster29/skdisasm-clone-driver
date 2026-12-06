@@ -96,7 +96,8 @@ SMPS_EnableFM6			= 0
 ;
 SMPS_SoundOptionsMenu		= 1
 ;	| If 1, Sonic 3 & Knuckles includes the Sound Options menu. The S3
-;	| title grows a SOUND line above Sound Test, level select grows a
+;	| title always has a SOUND line. Sound Test under it stays behind the
+;	| level select cheat. Level select grows a
 ;	| SOUND OPTIONS row, and that screen can change the drum kit, the
 ;	| spindash charge, and the three switches above. Those choices are
 ;	| loaded and saved in the unused SRAM tail. DAC_KitCycle.asm then
