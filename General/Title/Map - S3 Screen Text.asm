@@ -5,6 +5,7 @@ Map_TitleScreenText_:
 		dc.w word_4D16-Map_TitleScreenText_
 	if SoundOptionsMenu_Enable
 		dc.w Map_Title_Sound-Map_TitleScreenText_
+		dc.w Map_Title_SoundOnly-Map_TitleScreenText_
 	endif
 word_4CA4:	dc.w 7
 		dc.b    0,  $C, $20,   0,   0,   0
@@ -53,4 +54,10 @@ Map_Title_Sound:	dc.w 6
 		dc.b  $10,  $C, $20, $1C,   0, $20
 		dc.b  $10,  $C, $20, $20,   0, $40
 		dc.b  $10,   4, $20, $24, $FF, $EC
+; SOUND by itself, in the same slot it uses above Sound Test.
+; Shown when the level select cheat is off, so Sound Test stays hidden.
+Map_Title_SoundOnly:	dc.w 3
+		dc.b    0,  $C, $20, $18,   0,   0
+		dc.b    0,   4, $20, $1C,   0, $20
+		dc.b    0,   4, $20, $24, $FF, $EC
 	endif

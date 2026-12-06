@@ -49,13 +49,14 @@ FixBugs = 1
 AlwaysEnableCheats = 0
 ; If 1, the level-select and debug cheats are on from the title screen.
 ; The retail title code that would enter them is still dummied out (it returns
-; immediately). When the level select flag is set and SMPS_SoundOptionsMenu
-; is on, the S3 title menu grows two choices past Competition: SOUND, then
-; Sound Test under it. Both lines stay on screen together. SOUND is the
-; left half of the Sound Test button art and opens the driver options menu.
-; With the menu off, that third choice is Sound Test. Hold A and press Start
-; on the S&K title to open level select from either of the first two choices.
-; Debug mode is available in a level (press B).
+; immediately). When SMPS_SoundOptionsMenu is on, the S3 title menu always
+; has SOUND after Competition. SOUND is the left half of the Sound Test
+; button art and opens the driver options menu. Sound Test stays under it,
+; and only while the level select flag is set; both lines stay on screen
+; together. With the menu off, the third choice is Sound Test and it stays
+; cheat-gated. Hold A and press Start on the S&K title to open level select
+; from either of the first two choices. Debug mode is available in a level
+; (press B).
 
 ;Size_of_Snd_driver_guess = $E00
 ;Size_of_Snd_driver2_guess = $690
@@ -6152,24 +6153,34 @@ Obj_TitleSelection:
 		move.l	#Map_TitleScreenText,mappings(a0)
 		move.w	#make_art_tile(ArtTile_Title_Menu,2,1),art_tile(a0)	; Start at $D000 VRAM
 	if SoundOptionsMenu_Enable
-		tst.b	(Level_select_flag).w
-		beq.s	Title_SelectionClamp
-		; Leaving Sound Test or SOUND comes back on 1 PLAYER.
-		; 1 PLAYER and Competition are kept. Sound_test_sound is not touched.
+		; 1 PLAYER and Competition are kept. With the cheat, SOUND and
+		; Sound Test come back on 1 PLAYER. Without it, SOUND is still a
+		; choice and only Sound Test is dropped.
 		move.b	(Title_screen_option).w,d0
+		tst.b	(Level_select_flag).w
+		beq.s	Title_SelectionNoCheat
 		cmpi.b	#2,d0
 		blo.s	Title_SelectionInitFrame
 		clr.b	(Title_screen_option).w
 		bra.s	Title_SelectionInitFrame
 
-Title_SelectionClamp:
-		andi.b	#1,(Title_screen_option).w
+Title_SelectionNoCheat:
+		cmpi.b	#3,d0
+		blo.s	Title_SelectionInitFrame
+		clr.b	(Title_screen_option).w
 
 Title_SelectionInitFrame:
 		move.b	(Title_screen_option).w,d0
 		move.b	d0,mapping_frame(a0)
-		cmpi.b	#3,d0
+		cmpi.b	#2,d0
 		blo.s	Title_SelectionInitSet
+		bne.s	Title_SelectionInitTest
+		tst.b	(Level_select_flag).w
+		bne.s	Title_SelectionInitSet		; SOUND highlighted, Sound Test under it
+		move.b	#5,mapping_frame(a0)		; SOUND alone
+		bra.s	Title_SelectionInitSet
+
+Title_SelectionInitTest:
 		move.b	#4,mapping_frame(a0)		; Sound Test, under SOUND
 
 Title_SelectionInitSet:
@@ -6182,43 +6193,47 @@ Title_SelectionInitSet:
 Obj_TitleSelection_Main:
 		moveq	#0,d2
 		move.b	(Title_screen_option).w,d2
+	if SoundOptionsMenu_Enable
+		moveq	#2,d1				; SOUND is always reachable
+		tst.b	(Level_select_flag).w
+		beq.s	Title_SelectionLimit
+		moveq	#3,d1				; Sound Test stays cheat-gated
+	else
+		moveq	#1,d1
+		tst.b	(Level_select_flag).w
+		beq.s	Title_SelectionLimit
+		moveq	#2,d1				; Sound Test
+	endif
+
+Title_SelectionLimit:
 		move.b	(Ctrl_1_pressed).w,d0
 		or.b	(Ctrl_2_pressed).w,d0
 		btst	#button_up,d0
 		beq.s	loc_4AAE
 		subq.b	#1,d2
 		bcc.s	loc_4AAE
-	if SoundOptionsMenu_Enable
-		move.b	#3,d2				; Sound Test, under SOUND
-	else
-		move.b	#2,d2				; Sound Test
-	endif
-		tst.b	(Level_select_flag).w		; flag adds Sound Test, and SOUND when the menu is on
-		bne.s	loc_4AAE
-		move.b	#1,d2
+		move.b	d1,d2				; wrap to the last open choice
 
 loc_4AAE:
 		btst	#button_down,d0
 		beq.s	loc_4AC8
 		addq.b	#1,d2
-		tst.b	(Level_select_flag).w		; See above
-		bne.s	loc_4AC0
-		andi.b	#1,d2
-
-loc_4AC0:
-	if SoundOptionsMenu_Enable
-		cmpi.b	#4,d2
-	else
-		cmpi.b	#3,d2
-	endif
-		blo.s	loc_4AC8
+		cmp.b	d1,d2
+		bls.s	loc_4AC8
 		moveq	#0,d2
 
 loc_4AC8:
 		move.b	d2,mapping_frame(a0)
 	if SoundOptionsMenu_Enable
-		cmpi.b	#3,d2
+		cmpi.b	#2,d2
 		blo.s	Title_SelectionFrame
+		bne.s	Title_SelectionTestFrame
+		tst.b	(Level_select_flag).w
+		bne.s	Title_SelectionFrame		; SOUND highlighted, Sound Test under it
+		move.b	#5,mapping_frame(a0)		; SOUND alone
+		bra.s	Title_SelectionFrame
+
+Title_SelectionTestFrame:
 		move.b	#4,mapping_frame(a0)		; Sound Test highlighted, SOUND above it
 
 Title_SelectionFrame:
