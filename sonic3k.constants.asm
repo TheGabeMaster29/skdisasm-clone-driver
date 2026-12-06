@@ -277,7 +277,8 @@ SRAM_SKgame_backup	ds.w SRAM_SKgame_size	; $54 bytes
 ; The block stays inside the old unused tail, so SRAM_end does not move.
 SRAM_driver_magic	ds.w 2			; $534F once the block has been written
 SRAM_driver_kit		ds.w 2			; low byte is the drum kit id
-SRAM_driver_charge	ds.w 2			; low byte is the spindash charge mode
+			ds.w 2			; unused. Was the spindash charge slot.
+						; Left in place so the later fields stay put.
 SRAM_driver_noattack	ds.w 2			; low byte is Z80 no-attack (0 off, 1 on)
 SRAM_driver_delay	ds.w 2			; low byte is delay-first-frame
 SRAM_driver_fm6		ds.w 2			; low byte is FM6 enable

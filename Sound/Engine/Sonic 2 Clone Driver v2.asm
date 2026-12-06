@@ -875,16 +875,6 @@ CycleSoundQueue:
 	add.w	d0,d0
 	move.b	(a0,d0.w),d2		; Get sound priority
 
-    if SMPS_EnableSpinDashSFX
-	; Retail Sonic 3 has no SFX priority table. The charge always restarts
-	; and does not take the priority slot, so the next effect can still play.
-	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
-	bne.s	.spindash_use_priority
-	cmpi.w	#SndID_SpindashRev,d7
-	beq.s	.skip_priority
-.spindash_use_priority:
-    endif
-
 	cmp.b	SMPS_RAM.variables.v_sndprio(a6),d2
 	blo.s	.next_queue
 
@@ -1470,8 +1460,6 @@ PlaySFX_Gloop:
 
     if SMPS_EnableSpinDashSFX
 PlaySFX_SpinDashRev:
-	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
-	beq.s	.s3_charge
 	move.b	SMPS_RAM.v_spindash_pitch(a6),d0	; Store extra frequency
 	tst.b	SMPS_RAM.v_spindash_timer(a6)		; Is the Spin Dash timer active?
 	bne.s	.sfx_timeractive			; If it is, branch
@@ -1486,12 +1474,6 @@ PlaySFX_SpinDashRev:
 .sfx_limitreached:
 	bset	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)	; Set flag
 	move.b	#60,SMPS_RAM.v_spindash_timer(a6)		; Set timer
-	bra.s	Sound_PlaySFX.play_sfx
-
-.s3_charge:
-	; Retail S3 does not bump the pitch here. The track's smpsSpindashRev
-	; does, and replaying the charge must not clear the counter.
-	bset	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)
 	bra.s	Sound_PlaySFX.play_sfx
     endif
 
@@ -1526,22 +1508,6 @@ Sound_PlaySFX:
     endif
 
 .play_sfx:
-
-    if SMPS_EnableSpinDashSFX
-	; Sonic 3 clears the rev for every normal SFX except the charge itself.
-	; Continuous SFX are not normal: zPlaySound_Normal is skipped for them.
-	; Sonic 2 leaves the counter to the 60-frame timer instead.
-	btst	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)
-	bne.s	.spindash_rev_kept
-	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
-	bne.s	.spindash_rev_kept
-    if SMPS_EnableContSFX
-	cmpi.w	#SMPS_First_ContSFX,d7
-	bhs.s	.spindash_rev_kept
-    endif
-	clr.b	SMPS_RAM.v_spindash_pitch(a6)
-.spindash_rev_kept:
-    endif
 
     if SMPS_EnableContSFX
 	cmpi.w	#SMPS_First_ContSFX,d7		; Is this a continuous SFX?
@@ -1578,14 +1544,6 @@ Sound_PlaySFX:
 	add.w	d7,d7
 	lea	(SoundIndex).l,a0
 	movea.l	(a0,d7.w),a3		; SFX data pointer
-    if SMPS_EnableSpinDashSFX
-	btst	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)
-	beq.s	.spindash_track_ready
-	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
-	bne.s	.spindash_track_ready
-	lea	(SpindashCharge_S3).l,a3
-.spindash_track_ready:
-    endif
 	movea.l	a3,a1
 	move.w	(a1)+,d1		; Voice pointer
     if SMPS_EnableUniversalVoiceBank
@@ -1682,8 +1640,6 @@ Sound_PlaySFX:
     if SMPS_EnableSpinDashSFX
 	btst	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)	; Is the Spin Dash sound playing?
 	beq.s	.notspindash					; If not, branch
-	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
-	beq.s	.notspindash					; S3 applies the rev inside the track
 	move.b	SMPS_RAM.v_spindash_pitch(a6),d0
 	add.b	d0,SMPS_Track.Transpose(a5)
 .notspindash:
@@ -1715,19 +1671,6 @@ Sound_PlaySFX:
 	bra.s	.sfx_channel_ready
 .sfx_cut_channel:
 	; d1 is the voice pointer for every channel of this SFX.
-    if SMPS_EnableSpinDashSFX
-	; Sonic 3's SFX init only keys the channel off (zKeyOffIfActive). It does
-	; not zero total level first. Mashing the charge therefore chops the note
-	; that is still ringing, then the new attack starts. The Clone / S2 path
-	; below mutes total level before the key off, which swallows that chop.
-	btst	#f_spindash_lastsound,SMPS_RAM.bitfield1(a6)
-	beq.s	.sfx_mute_channel
-	cmpi.b	#SMPS_SpindashCharge_S3,SMPS_RAM.v_spindash_charge_mode(a6)
-	bne.s	.sfx_mute_channel
-	bsr.w	ReleaseFMForSFX			; Key off and clear SSG-EG. d1 is kept.
-	bra.s	.sfx_channel_ready
-.sfx_mute_channel:
-    endif
 	move.l	d1,-(sp)
 	bsr.w	FMSilenceChannel		; TL mute, max release, key off
 	bsr.w	ReleaseFMForSFX			; SSG-EG off (key off again is harmless)
@@ -3174,29 +3117,6 @@ coordflagLookup:
 ; ===========================================================================
 	dc.w	cfSetModulation-coordflagLookup		; $FF, $22	Clownacy | Brand new
 ; ===========================================================================
-    if SMPS_EnableSpinDashSFX
-	dc.w	locret_72AEA-coordflagLookup		; $FF, $23	unused (smpsPSGDrumAlterVol)
-	dc.w	cfSpindashRev-coordflagLookup		; $FF, $24	Sonic 3 spindash charge
-	dc.w	cfResetSpindashRev-coordflagLookup	; $FF, $25
-    endif
-; ===========================================================================
-    if SMPS_EnableSpinDashSFX
-; Retail cfSpindashRev. The stored rev is added to the track transpose, then
-; the rev climbs by one unless that sum is exactly $10.
-cfSpindashRev:
-	move.b	SMPS_RAM.v_spindash_pitch(a6),d0
-	add.b	d0,SMPS_Track.Transpose(a5)
-	cmpi.b	#$10,SMPS_Track.Transpose(a5)
-	beq.s	.rev_capped
-	addq.b	#1,SMPS_RAM.v_spindash_pitch(a6)
-.rev_capped:
-	rts
-; Retail cfResetSpindashRev. The charge track calls this as it plays out.
-cfResetSpindashRev:
-	clr.b	SMPS_RAM.v_spindash_pitch(a6)
-	rts
-    endif
-; ===========================================================================
 ; loc_72ACC:
 cfPanningAMSFMS:
 	move.b	(a4)+,d1				; New AMS/FMS/panning value
@@ -3962,56 +3882,6 @@ UniVoiceBank:	include "Sound/FM Universal Voice Bank.asm"
 ; PSG volume envelopes 'include's and pointers
 ; ---------------------------------------------------------------------------
 	include "Sound/PSG Volume Envelopes.asm"
-
-    if SMPS_EnableSpinDashSFX
-spindashChargeSavedDriver set SourceDriver
-	even
-; Retail Sonic 3 / S&K spindash charge. SMPS_SpindashChargeMode picks this
-; instead of the Clone Driver / Sonic 2 rev in the sound index.
-SpindashCharge_S3:
-	smpsHeaderStartSong 3
-	smpsHeaderVoice     SpindashCharge_S3_Voices
-	smpsHeaderTempoSFX  $01
-	smpsHeaderChanSFX   $01
-
-	smpsHeaderSFXChannel cFM5, SpindashCharge_S3_FM5, $00, $00
-
-SpindashCharge_S3_FM5:
-	smpsSpindashRev
-	smpsSetvoice        $00
-	smpsModSet          $01, $01, $1A, $01
-	dc.b	nC5, $18, smpsNoAttack
-	smpsModSet          $00, $00, $00, $00
-	dc.b	$02
-
-SpindashCharge_S3_Loop:
-	dc.b	smpsNoAttack, $02
-	smpsFMAlterVol      $02
-	smpsLoop            $00, $18, SpindashCharge_S3_Loop
-	smpsResetSpindashRev
-	smpsStop
-
-SpindashCharge_S3_Voices:
-;	Voice $00
-;	$34
-;	$00, $0C, $03, $09, 	$9F, $8F, $8C, $D5, 	$00, $00, $00, $00
-;	$00, $00, $00, $00, 	$0F, $0F, $0F, $0F, 	$00, $80, $1C, $80
-	smpsVcAlgorithm     $04
-	smpsVcFeedback      $06
-	smpsVcUnusedBits    $00
-	smpsVcDetune        $00, $00, $00, $00
-	smpsVcCoarseFreq    $09, $03, $0C, $00
-	smpsVcRateScale     $03, $02, $02, $02
-	smpsVcAttackRate    $15, $0C, $0F, $1F
-	smpsVcAmpMod        $00, $00, $00, $00
-	smpsVcDecayRate1    $00, $00, $00, $00
-	smpsVcDecayRate2    $00, $00, $00, $00
-	smpsVcDecayLevel    $00, $00, $00, $00
-	smpsVcReleaseRate   $0F, $0F, $0F, $0F
-	smpsVcTotalLevel    $00, $1C, $00, $00
-	even
-SourceDriver set spindashChargeSavedDriver
-    endif
 
 	dc.b	$43,$6C,$6F,$77,$6E,$61,$63,$79
 	even
