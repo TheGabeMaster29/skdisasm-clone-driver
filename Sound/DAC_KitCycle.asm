@@ -77,7 +77,7 @@ DACKit_ListS12:
 	kit	dSnare,			dSnare_S1			; Snare (S1/S2 id)
 	kit	dMuffledSnare,		dSnare_S1			; Muffled snare
 	kit	dTightSnare,		dSnare_S1			; Tight snare
-	kit	dMidpitchSnare,		dSnare_S1P			; Mid-pitch snare (listen test: proto snare)
+	kit	dMidpitchSnare,		dSnare_S1P			; Mid-pitch snare (S1 prototype snare, 16433 Hz)
 	kit	dLooseSnare,		dSnare_S1			; Loose snare
 	kit	dLooserSnare,		dSnare_S1			; Looser snare
 	kit	dQuickLooseSnare,	dSnare_S1			; Quick loose snare
@@ -150,7 +150,7 @@ DACKit_ListS1P:
 	kit	dSnare,			dSnare_S1P			; Snare (S1/S2 id)
 	kit	dMuffledSnare,		dSnare_S1P			; Muffled snare
 	kit	dTightSnare,		dSnare_S1P			; Tight snare
-	kit	dMidpitchSnare,		dSnare_S1P			; Mid-pitch snare (listen test: proto snare)
+	kit	dMidpitchSnare,		dSnare_S1P			; Mid-pitch snare (S1 prototype snare, 16433 Hz)
 	kit	dLooseSnare,		dSnare_S1P			; Loose snare
 	kit	dLooserSnare,		dSnare_S1P			; Looser snare
 	kit	dQuickLooseSnare,	dSnare_S1P			; Quick loose snare
