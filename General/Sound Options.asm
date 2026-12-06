@@ -129,6 +129,7 @@ SoundOptions_Exit:
 ; ---------------------------------------------------------------------------
 
 .sega:
+		clr.b	(Title_screen_option).w		; title menu comes back on 1 PLAYER
 		move.b	#GameMode_SegaScreen,(Game_mode).w
 		rts
 
