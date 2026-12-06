@@ -71,6 +71,9 @@ SMPS_SoundTest			= 0
 ;	| If 1, some some extra logic for my 'sound test' homebrew is enabled.
 ;
 SMPS_Z80NoAttack		= 1
+;	| Default copied into v_smps_no_attack when the driver loads. The sound
+;	| options menu can change that byte afterwards. Settings.asm keeps this
+;	| compile-time default.
 ;	| If 1, smpsNoAttack matches SMPS Z80 (Sonic 3 / S&K): the flag keeps the
 ;	| channel from keying on. A tie after silence stays silent, which is why
 ;	| the drowning theme's FM3 plays almost nothing, and why an FM note held
@@ -78,6 +81,7 @@ SMPS_Z80NoAttack		= 1
 ;	| If 0, smpsNoAttack matches SMPS 68k (Sonic 1 / 2) and keys the note on.
 ;
 SMPS_DelayFirstFrame		= 1
+;	| Default copied into v_smps_delay_frame when the driver loads.
 ;	| If 1, restore the older tempo timing. The tempo counter starts at the
 ;	| song's tempo, and the tempo check runs before the notes. When the tempo
 ;	| is $80 or higher, the first note is held for one extra frame. If 0, the
@@ -85,6 +89,7 @@ SMPS_DelayFirstFrame		= 1
 ;	| note starts immediately.
 ;
 SMPS_EnableFM6			= 0
+;	| Default copied into v_smps_enable_fm6 when the driver loads.
 ;	| If 1, a song may play the FM6 channel, which takes the YM2612 channel
 ;	| away from DAC. If 0, FM6 is not used, matching Sonic 3's original
 ;	| driver: a header that lists an FM6 track is skipped and DAC stays on.

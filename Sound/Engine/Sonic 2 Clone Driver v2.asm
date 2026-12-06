@@ -124,9 +124,10 @@ SMPS_UpdateDriver:
 ; ||||||||||||||| S U B	R O U T	I N E |||||||||||||||||||||||||||||||||||||||
 
 UpdateMusic:
-    if SMPS_DelayFirstFrame
+	tst.b	SMPS_RAM.v_smps_delay_frame(a6)
+	beq.s	.no_early_tempo
 	bsr.w	TempoWait
-    endif
+.no_early_tempo:
 	lea	SMPS_RAM.v_music_dac_track(a6),a5
 	tst.b	SMPS_Track.PlaybackControl(a5)		; Is DAC track playing?
 	bpl.s	.dacdone				; Branch if not
@@ -168,14 +169,12 @@ UpdateMusic:
 	dbf	d7,.bgmpwmloop
     endif
 
-    if SMPS_DelayFirstFrame
-	rts
-    else
-	; This has been moved to after the UpdateTrack calls to prevent
-	; tracks being delayed on their first frame of playback, causing
-	; hanging notes.
+	tst.b	SMPS_RAM.v_smps_delay_frame(a6)
+	bne.s	.delayed
+	; Tempo after the notes. The first note is not held an extra frame.
 	bra.w	TempoWait
-    endif
+.delayed:
+	rts
 ; End of function UpdateMusic
 
 
@@ -299,13 +298,14 @@ FMUpdateTrack:
 	bne.s	.locret
 	bsr.w	DoModulation
 	bsr.w	FMPrepareNote	; 'bsr' is necessary in case this function alters the stack pointer
-    if SMPS_Z80NoAttack
+	tst.b	SMPS_RAM.v_smps_no_attack(a6)
+	beq.s	.do_keyon
 	; SMPS Z80 does not key on for smpsNoAttack. The pitch is updated above,
 	; so a note that is already sounding glides, but a channel that was silent
 	; (drowning FM3, or a held note released by an SFX) stays silent.
 	btst	#4,SMPS_Track.PlaybackControl(a5)
 	bne.s	.locret
-    endif
+.do_keyon:
 	bra.w	FMNoteOn
 ; ===========================================================================
 ; loc_71CE0:
@@ -1211,12 +1211,13 @@ Sound_PlayBGM:
 ; loc_72068:
 .nospeedshoes:
 	move.b	d0,SMPS_RAM.variables.v_main_tempo(a6)
-    if SMPS_DelayFirstFrame
+	tst.b	SMPS_RAM.v_smps_delay_frame(a6)
+	beq.s	.tempo_at_zero
 	move.b	d0,SMPS_RAM.variables.v_main_tempo_timeout(a6)	; Start the counter at the tempo, as the Z80 driver does
-    else
-	moveq	#0,d1
-	move.b	d1,SMPS_RAM.variables.v_main_tempo_timeout(a6)	; Clownacy | Cleared to avoid unintended overflow on first frame of playback
-    endif
+	bra.s	.tempo_set
+.tempo_at_zero:
+	clr.b	SMPS_RAM.variables.v_main_tempo_timeout(a6)	; First note is not held an extra frame
+.tempo_set:
 	move.b	#5,SMPS_RAM.variables.v_pal_audio_countdown(a6)	; Clownacy | "reset PAL update tick to 5 (update immediately)"
 	movea.l	a4,a3
 
@@ -1230,15 +1231,15 @@ Sound_PlayBGM:
 	moveq	#0,d7			; Clownacy | Hey, look! It's the 'moveq	#0,d7' that the other Play_X's were missing!
 	move.b	2+0(a3),d7		; Load number of FM+DAC tracks
 	beq.w	.bgm_fmdone		; Branch if zero
-    if ~~SMPS_EnableFM6
 	moveq	#0,d3
+	tst.b	SMPS_RAM.v_smps_enable_fm6(a6)
+	bne.s	.fmcount_ok
 	cmpi.b	#6,d7			; DAC + FM1-FM5. Anything past that is FM6
 	bls.s	.fmcount_ok
 	move.b	d7,d3
 	subi.b	#6,d3			; Number of FM6 headers to skip
 	moveq	#6,d7
 .fmcount_ok:
-    endif
 	subq.b	#1,d7
 	move.b	#$C0,d1			; Default AMS+FMS+Panning
 	lea	SMPS_RAM.v_music_fmdac_tracks(a6),a1
@@ -1260,7 +1261,6 @@ Sound_PlayBGM:
 	move.l	d2,SMPS_Track.VoicePtr(a1)		; Load voice pointer
 	adda.w	d6,a1
 	dbf	d7,.bmg_fmloadloop
-    if ~~SMPS_EnableFM6
 	tst.b	d3
 	beq.s	.no_fm6_header
 .skip_fm6_header:
@@ -1268,7 +1268,6 @@ Sound_PlayBGM:
 	subq.b	#1,d3
 	bne.s	.skip_fm6_header
 .no_fm6_header:
-    endif
 ; loc_72114:
 .bgm_fmdone:
 	; Mark *both* DAC and FM6 as overridden, so they properly configure the YM2612 when given the chance to
@@ -2504,10 +2503,11 @@ DoFadeIn:
 FMNoteOn:
 	btst	#2,SMPS_Track.PlaybackControl(a5)	; Is track being overridden?
 	bne.s	locret_726FC				; Return if so
-    if ~~SMPS_EnableFM6
+	tst.b	SMPS_RAM.v_smps_enable_fm6(a6)
+	bne.s	.fm6_allowed
 	cmpi.b	#6,SMPS_Track.VoiceControl(a5)		; FM6 is disabled: leave the channel to DAC
 	beq.s	locret_726FC
-    endif
+.fm6_allowed:
 	; If this is FM6, then disable DAC so FM6 can play
 	cmpi.b	#6,SMPS_Track.VoiceControl(a5)		; If this FM6?
 	bne.s	.do_not_disable_dac			; If not, branch

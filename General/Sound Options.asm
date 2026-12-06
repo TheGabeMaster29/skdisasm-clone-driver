@@ -1,11 +1,23 @@
 ; ---------------------------------------------------------------------------
 ; Driver options. Level-select background and font. No control-guide footer.
-; Drum kit and spindash charge are saved in unused odd SRAM. The sound test
-; id stays in Sound_test_sound, which survives a soft reset and is shared
-; with the level select.
+; Kit, spindash, and the three SMPS switches are saved in unused odd SRAM.
+; The sound test id stays in Sound_test_sound.
+;
+; Rows: drum kit, spindash, no attack, delay frame, enable FM6, sound test, back.
+; Start leaves the list unless the cursor is on BACK. B still leaves from any
+; row except Sound Test, where it steps the high digit down.
 ; ---------------------------------------------------------------------------
 
+SoundOpt_SoundTest = 5
+SoundOpt_Back = 6
+SoundOpt_Rows = 7
+SoundOpt_LabelCol = 10
+SoundOpt_ValueCol = 24
+SoundOpt_RowWidth = 18
+
 SoundOptions:
+		cmpi.b	#1,(Sound_options_source).w
+		beq.w	SoundOptions_FromLevel
 		jsr	(Pal_FadeToBlack).l
 		move	#$2700,sr
 		move.w	(VDP_reg_1_command).w,d0
@@ -37,38 +49,7 @@ SoundOptions:
 		moveq	#40-1,d1
 		moveq	#28-1,d2
 		jsr	(Plane_Map_To_VRAM).l
-		lea	(RAM_start).l,a3
-		move.w	#bytesToWcnt($28*$1C*2),d1
-
-.clearmap:
-		clr.w	(a3)+
-		dbf	d1,.clearmap
-		lea	(SoundOptions_Text).l,a1
-		lea	(SoundOptions_Lines).l,a2
-		moveq	#3-1,d1
-
-.writename:
-		moveq	#0,d0
-		move.b	(a2)+,d0
-		mulu.w	#40*2,d0
-		addi.w	#3*2,d0
-		lea	(RAM_start).l,a3
-		lea	(a3,d0.w),a3
-		moveq	#0,d2
-		move.b	(a1)+,d2
-
-.writechar:
-		moveq	#0,d0
-		move.b	(a1)+,d0
-		move.w	d0,(a3)+
-		dbf	d2,.writechar
-		dbf	d1,.writename
-		bsr.w	SoundOptions_StampValues
-		lea	(RAM_start).l,a1
-		move.l	#vdpComm(VRAM_Plane_A_Name_Table,VRAM,WRITE),d0
-		moveq	#40-1,d1
-		moveq	#28-1,d2
-		jsr	(Plane_Map_To_VRAM).l
+		bsr.w	SoundOptions_BuildPlane
 		clr.w	(Anim_Counters).w
 		lea	(AniPLC_SONICMILES).l,a2
 		jsr	(AnimateTiles_DoAniPLC).l
@@ -93,6 +74,21 @@ SoundOptions:
 		ori.b	#$40,d0
 		move.w	d0,(VDP_control_port).l
 		jsr	(Pal_FadeFromBlack).l
+		bra.w	SoundOptions_Main
+; ---------------------------------------------------------------------------
+; Level select already has this font and background. Only the name table
+; changes, so the song is not stopped for another art decompress.
+
+SoundOptions_FromLevel:
+		jsr	(Pal_FadeToBlack).l
+		bsr.w	SoundOptions_BuildPlane
+		move	#$2700,sr
+		moveq	#palette_line_0,d3
+		bsr.w	SoundOptions_DrawAll
+		move.w	#palette_line_3,d3
+		bsr.w	SoundOptions_DrawSelected
+		move	#$2300,sr
+		jsr	(Pal_FadeFromBlack).l
 
 SoundOptions_Main:
 		move.b	#VInt_ID_16,(V_int_routine).w
@@ -100,11 +96,16 @@ SoundOptions_Main:
 		bsr.w	SoundOptions_Controls
 		move.b	(Ctrl_1_pressed).w,d0
 		btst	#button_start,d0
-		bne.w	SoundOptions_Exit
+		beq.s	.checkb
+		cmpi.b	#SoundOpt_Back,(Sound_options_cursor).w
+		beq.w	SoundOptions_Exit
+
+.checkb:
 		btst	#button_B,d0
 		beq.s	SoundOptions_Draw
-		cmpi.b	#2,(Sound_options_cursor).w	; B on Sound Test stays in the menu
-		bne.w	SoundOptions_Exit
+		cmpi.b	#SoundOpt_SoundTest,(Sound_options_cursor).w
+		beq.s	SoundOptions_Draw
+		bra.w	SoundOptions_Exit
 
 SoundOptions_Draw:
 		move	#$2700,sr
@@ -134,6 +135,47 @@ SoundOptions_Exit:
 ; =============== S U B R O U T I N E =======================================
 
 
+SoundOptions_BuildPlane:
+		lea	(RAM_start).l,a3
+		move.w	#bytesToWcnt($28*$1C*2),d1
+
+.clear:
+		clr.w	(a3)+
+		dbf	d1,.clear
+		lea	(SoundOptions_Text).l,a1
+		lea	(SoundOptions_Lines).l,a2
+		moveq	#SoundOpt_Rows-1,d1
+
+.writename:
+		moveq	#0,d0
+		move.b	(a2)+,d0
+		mulu.w	#40*2,d0
+		addi.w	#SoundOpt_LabelCol*2,d0
+		lea	(RAM_start).l,a3
+		lea	(a3,d0.w),a3
+		moveq	#0,d2
+		move.b	(a1)+,d2
+
+.writechar:
+		moveq	#0,d0
+		move.b	(a1)+,d0
+		move.w	d0,(a3)+
+		dbf	d2,.writechar
+		dbf	d1,.writename
+		bsr.w	SoundOptions_StampValues
+		move	#$2700,sr
+		lea	(RAM_start).l,a1
+		move.l	#vdpComm(VRAM_Plane_A_Name_Table,VRAM,WRITE),d0
+		moveq	#40-1,d1
+		moveq	#28-1,d2
+		jsr	(Plane_Map_To_VRAM).l
+		move	#$2300,sr
+		rts
+; End of function SoundOptions_BuildPlane
+
+; =============== S U B R O U T I N E =======================================
+
+
 SoundOptions_Controls:
 		move.b	(Ctrl_1_pressed).w,d1
 		andi.b	#button_up_mask|button_down_mask,d1
@@ -152,13 +194,13 @@ SoundOptions_Controls:
 		beq.s	.down
 		subq.b	#1,d0
 		bcc.s	.down
-		moveq	#2,d0
+		moveq	#SoundOpt_Rows-1,d0
 
 .down:
 		btst	#button_down,d1
 		beq.s	.store
 		addq.b	#1,d0
-		cmpi.b	#3,d0
+		cmpi.b	#SoundOpt_Rows,d0
 		blo.s	.store
 		moveq	#0,d0
 
@@ -172,10 +214,37 @@ SoundOptions_Controls:
 SoundOptions_Adjust:
 		moveq	#0,d0
 		move.b	(Sound_options_cursor).w,d0
-		cmpi.b	#2,d0
+		cmpi.b	#SoundOpt_SoundTest,d0
 		beq.w	SoundOptions_SoundTest
+		cmpi.b	#SoundOpt_Back,d0
+		beq.s	SoundOptions_AdjustDone
 		tst.b	d0
 		beq.s	SoundOptions_Kit
+		cmpi.b	#1,d0
+		beq.w	SoundOptions_Charge
+		lea	(Clone_Driver_RAM+SMPS_RAM.v_smps_no_attack).w,a1
+		cmpi.b	#2,d0
+		beq.s	SoundOptions_Flip
+		lea	(Clone_Driver_RAM+SMPS_RAM.v_smps_delay_frame).w,a1
+		cmpi.b	#3,d0
+		beq.s	SoundOptions_Flip
+		lea	(Clone_Driver_RAM+SMPS_RAM.v_smps_enable_fm6).w,a1
+		bra.s	SoundOptions_Flip
+
+SoundOptions_AdjustDone:
+		rts
+; ---------------------------------------------------------------------------
+
+SoundOptions_Flip:
+		move.b	(Ctrl_1_pressed).w,d1
+		andi.b	#button_left_mask|button_right_mask,d1
+		beq.s	.done
+		eori.b	#1,(a1)
+		jsr	(DriverOptions_Save).l
+
+.done:
+		rts
+; ---------------------------------------------------------------------------
 
 SoundOptions_Charge:
 		move.b	(Ctrl_1_pressed).w,d1
@@ -230,7 +299,8 @@ DrumKit_Prev:
 		dc.b	DACKit_S3K	; S1P
 		even
 ; ---------------------------------------------------------------------------
-; Same controls as the level select sound test. The id is not written to SRAM.
+; Same controls as the level select sound test, plus B stepping the high
+; digit down. The id is not written to SRAM.
 
 SoundOptions_SoundTest:
 		move.w	(Sound_test_sound).w,d0
@@ -251,8 +321,14 @@ SoundOptions_SoundTest:
 
 .a:
 		btst	#button_A,d1
-		beq.s	.store
+		beq.s	.b
 		addi.b	#$10,d0
+		andi.b	#$FF,d0
+
+.b:
+		btst	#button_B,d1
+		beq.s	.store
+		subi.b	#$10,d0
 		andi.b	#$FF,d0
 
 .store:
@@ -279,7 +355,8 @@ SoundOptions_StampValues:
 		bsr.w	SoundOptions_NameOff
 		lea	(DrumKit_Names).l,a0
 		lea	(a0,d0.w),a0
-		lea	(RAM_start+planeLocH28(16,7)).l,a1
+		moveq	#0,d0
+		bsr.w	SoundOptions_ValueAt
 		bsr.w	SoundOptions_Copy3
 		moveq	#0,d0
 		move.b	(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w,d0
@@ -287,16 +364,50 @@ SoundOptions_StampValues:
 		bsr.w	SoundOptions_NameOff
 		lea	(Charge_Names).l,a0
 		lea	(a0,d0.w),a0
-		lea	(RAM_start+planeLocH28(16,$A)).l,a1
+		moveq	#1,d0
+		bsr.w	SoundOptions_ValueAt
 		bsr.w	SoundOptions_Copy3
-		lea	(RAM_start+planeLocH28(16,$D)).l,a1
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_no_attack).w,d0
+		andi.b	#1,d0
+		bsr.w	SoundOptions_NameOff
+		lea	(OnOff_Names).l,a0
+		lea	(a0,d0.w),a0
+		moveq	#2,d0
+		bsr.w	SoundOptions_ValueAt
+		bsr.w	SoundOptions_Copy3
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_delay_frame).w,d0
+		andi.b	#1,d0
+		bsr.w	SoundOptions_NameOff
+		lea	(OnOff_Names).l,a0
+		lea	(a0,d0.w),a0
+		moveq	#3,d0
+		bsr.w	SoundOptions_ValueAt
+		bsr.w	SoundOptions_Copy3
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_enable_fm6).w,d0
+		andi.b	#1,d0
+		bsr.w	SoundOptions_NameOff
+		lea	(OnOff_Names).l,a0
+		lea	(a0,d0.w),a0
+		moveq	#4,d0
+		bsr.w	SoundOptions_ValueAt
+		bsr.w	SoundOptions_Copy3
+		moveq	#SoundOpt_SoundTest,d0
+		bsr.w	SoundOptions_ValueAt
+		moveq	#0,d0
+		move.b	(SoundOpt_Star).l,d0
+		move.w	d0,(a1)+
 		move.w	(Sound_test_sound).w,d2
 		move.b	d2,d0
 		lsr.b	#4,d0
 		bsr.w	SoundOptions_HexDigit
 		move.b	d2,d0
 		bsr.w	SoundOptions_HexDigit
-		clr.w	(a1)
+		moveq	#0,d0
+		move.b	(SoundOpt_Star).l,d0
+		move.w	d0,(a1)
 		rts
 ; End of function SoundOptions_StampValues
 
@@ -306,6 +417,17 @@ SoundOptions_NameOff:
 		move.w	d0,d1
 		add.w	d0,d0
 		add.w	d1,d0
+		rts
+
+; d0 = row. Returns a1 at the value column.
+SoundOptions_ValueAt:
+		lea	(SoundOptions_Lines).l,a2
+		move.b	(a2,d0.w),d0
+		andi.w	#$FF,d0
+		mulu.w	#40*2,d0
+		addi.w	#SoundOpt_ValueCol*2,d0
+		lea	(RAM_start).l,a1
+		lea	(a1,d0.w),a1
 		rts
 
 SoundOptions_Copy3:
@@ -334,7 +456,7 @@ SoundOptions_HexDigit:
 
 SoundOptions_DrawAll:
 		lea	(SoundOptions_Lines).l,a2
-		moveq	#3-1,d5
+		moveq	#SoundOpt_Rows-1,d5
 
 .row:
 		moveq	#0,d4
@@ -352,18 +474,19 @@ SoundOptions_DrawSelected:
 		moveq	#0,d0
 		move.b	(Sound_options_cursor).w,d0
 		moveq	#0,d4
-		move.b	SoundOptions_Lines(pc,d0.w),d4
+		lea	(SoundOptions_Lines).l,a2
+		move.b	(a2,d0.w),d4
 
 ; d3 = palette to add. d4 = nametable line.
 SoundOptions_DrawRow:
 		move.w	d4,d0
 		mulu.w	#40*2,d0
-		addi.w	#3*2,d0
+		addi.w	#SoundOpt_LabelCol*2,d0
 		lea	(RAM_start).l,a1
 		lea	(a1,d0.w),a1
 		move.w	d4,d0
 		lsl.w	#7,d0
-		addi.w	#3*2,d0
+		addi.w	#SoundOpt_LabelCol*2,d0
 		addi.w	#VRAM_Plane_A_Name_Table,d0
 		lsl.l	#2,d0
 		lsr.w	#2,d0
@@ -371,7 +494,7 @@ SoundOptions_DrawRow:
 		swap	d0
 		move.l	d0,(VDP_control_port).l
 		lea	(VDP_data_port).l,a6
-		moveq	#16-1,d2
+		moveq	#SoundOpt_RowWidth-1,d2
 
 .cell:
 		move.w	(a1)+,d0
@@ -383,12 +506,16 @@ SoundOptions_DrawRow:
 
 ; ---------------------------------------------------------------------------
 SoundOptions_Lines:
-		dc.b	7,$A,$D
+		dc.b	8,10,12,14,16,18,20
 		even
 SoundOptions_Text:
 		levselstr "DRUM KIT"
 		levselstr "SPINDASH"
+		levselstr "NO ATTACK"
+		levselstr "DELAY FRAME"
+		levselstr "ENABLE FM6"
 		levselstr "SOUND TEST"
+		levselstr "BACK"
 	save
 	codepage LEVELSELECT
 ; The level select font has no slash and no plus.
@@ -399,5 +526,10 @@ DrumKit_Names:
 Charge_Names:
 		dc.b "S3 "
 		dc.b "S2 "
+OnOff_Names:
+		dc.b "OFF"
+		dc.b "ON "
+SoundOpt_Star:
+		dc.b "*"
 	restore
 	even

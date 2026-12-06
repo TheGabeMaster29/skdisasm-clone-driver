@@ -272,12 +272,15 @@ SRAM_SKgame	ds.w SRAM_SKgame_size	; $54 bytes
 SRAM_SKgame_backup	ds.w SRAM_SKgame_size	; $54 bytes
 	ds.w 4	; unused
 ; Driver options. Odd bytes only, outside the retail save blocks.
-; The sound test id is not stored here. Three words replace part of
+; The sound test id is not stored here. Six words replace part of
 ; the old 21-word tail, so SRAM_end does not move.
 SRAM_driver_magic	ds.w 1			; $534F once the block has been written
 SRAM_driver_kit		ds.w 1			; low byte is the drum kit id
 SRAM_driver_charge	ds.w 1			; low byte is the spindash charge mode
-	ds.w $E	; unused (21 - 4 - 3)
+SRAM_driver_noattack	ds.w 1			; low byte is Z80 no-attack (0 off, 1 on)
+SRAM_driver_delay	ds.w 1			; low byte is delay-first-frame
+SRAM_driver_fm6		ds.w 1			; low byte is FM6 enable
+	ds.w $B	; unused (21 - 4 - 6)
 SRAM_end	=		*
 	if SRAM_end<>$2003FF
 		fatal "SRAM_end moved; the driver-option words must stay inside the old unused tail"

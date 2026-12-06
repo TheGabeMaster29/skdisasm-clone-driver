@@ -47,8 +47,9 @@ AlwaysEnableCheats = 0
 ; If 1, the level-select and debug cheats are on from the title screen.
 ; The retail title code that would enter them is still dummied out (it returns
 ; immediately). When the level select flag is set, the S3 title menu grows
-; two choices past Competition: Sound Test, then SOUND. SOUND is the left
-; half of the Sound Test button art and opens the driver options menu.
+; two choices past Competition: SOUND, then Sound Test under it. Both lines
+; stay on screen together. SOUND is the left half of the Sound Test button
+; art and opens the driver options menu.
 ; Hold A and press Start on the S&K title to open level select from either
 ; of the first two choices. Debug mode is available in a level (press B).
 
@@ -5626,16 +5627,15 @@ loc_4264:
 
 loc_4270:
 		subq.b	#1,d0
-		bne.s	Title_OpenSoundOptions
-		move.b	#GameMode_LevelSelect,(Game_mode).w		; Game Mode 28 is the level select
+		bne.s	Title_OpenLevelSelect
+		clr.b	(Sound_options_cursor).w
+		clr.b	(Sound_options_source).w	; back out returns through the Sega logo
+		move.b	#GameMode_SoundOptions,(Game_mode).w	; option 2 is SOUND
 		rts
 ; ---------------------------------------------------------------------------
 
-Title_OpenSoundOptions:
-		clr.b	(Sound_options_cursor).w
-		clr.b	(Sound_options_source).w	; back out returns through the Sega logo
-		clr.b	(Title_screen_option).w		; title object keeps only bit 0, so 3 would come back as Competition
-		move.b	#GameMode_SoundOptions,(Game_mode).w
+Title_OpenLevelSelect:
+		move.b	#GameMode_LevelSelect,(Game_mode).w		; option 3 is Sound Test
 		rts
 ; ---------------------------------------------------------------------------
 
@@ -6141,8 +6141,24 @@ Obj_TitleSelection:
 		move.w	#$140,y_pos(a0)
 		move.l	#Map_TitleScreenText,mappings(a0)
 		move.w	#make_art_tile(ArtTile_Title_Menu,2,1),art_tile(a0)	; Start at $D000 VRAM
+		tst.b	(Level_select_flag).w
+		bne.s	Title_SelectionKeep
 		andi.b	#1,(Title_screen_option).w
-		move.b	(Title_screen_option).w,mapping_frame(a0)
+
+Title_SelectionKeep:
+		move.b	(Title_screen_option).w,d0
+		cmpi.b	#4,d0
+		blo.s	Title_SelectionInitFrame
+		clr.b	d0
+		clr.b	(Title_screen_option).w
+
+Title_SelectionInitFrame:
+		move.b	d0,mapping_frame(a0)
+		cmpi.b	#3,d0
+		blo.s	Title_SelectionInitSet
+		move.b	#4,mapping_frame(a0)		; Sound Test, under SOUND
+
+Title_SelectionInitSet:
 		move.l	#Obj_TitleSelection_Main,(a0)
 
 Obj_TitleSelection_Main:
@@ -6154,7 +6170,7 @@ Obj_TitleSelection_Main:
 		beq.s	loc_4AAE
 		subq.b	#1,d2
 		bcc.s	loc_4AAE
-		move.b	#3,d2				; SOUND, under Sound Test
+		move.b	#3,d2				; Sound Test, under SOUND
 		tst.b	(Level_select_flag).w		; flag adds Sound Test and SOUND
 		bne.s	loc_4AAE
 		move.b	#1,d2
@@ -6176,7 +6192,7 @@ loc_4AC8:
 		move.b	d2,mapping_frame(a0)
 		cmpi.b	#3,d2
 		blo.s	Title_SelectionFrame
-		move.b	#4,mapping_frame(a0)		; cropped SOUND art, not the copyright frame
+		move.b	#4,mapping_frame(a0)		; Sound Test highlighted, SOUND above it
 
 Title_SelectionFrame:
 		move.b	d2,(Title_screen_option).w
@@ -9884,6 +9900,8 @@ Pal_WaterKnux:
 ; ---------------------------------------------------------------------------
 
 LevelSelect_S2Options:
+		cmpi.b	#2,(Sound_options_source).w
+		beq.w	LevelSelect_QuickReturn
 		clr.w	(Current_zone_and_act).w
 		bsr.w	Pal_FadeToBlack
 		move	#$2700,sr
@@ -9926,6 +9944,7 @@ LevelSelect_S2Options:
 		;bsr.w	Eni_Decomp
 
 		; Remember that plane map we just decompressed? Yeah, we're deleting that
+LevelSelect_BuildNames:
 		lea	(RAM_start).l,a3
 		; S3 only cleared 1600 bytes, to preserve the level icon emblem
 		move.w	#bytesToWcnt($28*$1C*2),d1	; This is the size of your usual decompressed plane map
@@ -9992,19 +10011,29 @@ LevelSelect_S2Options:
 		restore
 
 		; Sound Options is not a zone. Drop the act number beside it.
-		move.w	#make_art_tile(' ',0,0),(RAM_start+planeLocH28($25,$19)).l
-		move.w	#make_art_tile(' ',0,0),(RAM_start+planeLocH28($25,$1A)).l
+		; A raw space outside the level-select codepage is tile $20, which
+		; is the letter C, so clear the cells instead of writing that.
+		clr.w	(RAM_start+planeLocH28($25,$19)).l
+		clr.w	(RAM_start+planeLocH28($25,$1A)).l
 
-		; Send our built plane map to VRAM
+		; Send our built plane map to VRAM. Mask only this copy so a
+		; return from Sound Options does not stall the sound driver.
+		move	#$2700,sr
 		lea	(RAM_start).l,a1
 		move.l	#vdpComm(VRAM_Plane_A_Name_Table,VRAM,WRITE),d0
 		moveq	#40-1,d1
 		moveq	#28-1,d2
 		jsr	(Plane_Map_To_VRAM).l
+		move	#$2300,sr
 
 		moveq	#palette_line_0,d3
 		bsr.w	LevelSelect_DrawSoundNumber
+		cmpi.b	#2,(Sound_options_source).w
+		bne.s	LevelSelect_FullSetup
+		clr.b	(Sound_options_source).w
+		bra.w	LevelSelect_FadeIn
 
+LevelSelect_FullSetup:
 		; in S3, there was some code here for the zone icons, but it was removed in S&K
 		;lea	(RAM_start+($28*$1C*2)).l,a1	; 2240; after the plane map
 		;lea	(MapEni_S2LevSelIcon).l,a0
@@ -10061,6 +10090,7 @@ LevelSelect_MusicDone:
 	endif
 		clr.w	(Level_select_cheat_counter).w
 		clr.w	(Debug_mode_cheat_counter).w
+LevelSelect_FadeIn:
 		move.b	#VInt_ID_16,(V_int_routine).w
 		bsr.w	Wait_VSync
 		move.w	(VDP_reg_1_command).w,d0
@@ -10186,6 +10216,13 @@ LevelSelect_OpenSoundOptions:
 		move.b	#1,(Sound_options_source).w	; back out returns here, and the track keeps playing
 		move.b	#GameMode_SoundOptions,(Game_mode).w
 		rts
+; ---------------------------------------------------------------------------
+; Same font and background are already in VRAM. Rewriting the name table
+; is enough, so the sound driver is not stalled through another art load.
+
+LevelSelect_QuickReturn:
+		jsr	(Pal_FadeToBlack).l
+		bra.w	LevelSelect_BuildNames
 ; ---------------------------------------------------------------------------
 
 LevelSelect_CheckKnuckles:
@@ -10332,6 +10369,12 @@ loc_7ED6:
 		andi.b	#$FF,d0
 
 loc_7EE4:
+		btst	#button_B,d1
+		beq.s	loc_7EF0
+		subi.b	#$10,d0			; B steps the high digit down; A steps it up
+		andi.b	#$FF,d0
+
+loc_7EF0:
 		move.w	d0,(Sound_test_sound).w
 		btst	#button_C,d1
 		beq.s	loc_7EF8
@@ -10339,11 +10382,6 @@ loc_7EE4:
 		jsr	(Play_Music).l
 
 loc_7EF8:
-;		btst	#button_B,d1
-;		beq.s	locret_7F06
-;		moveq	#signextendB(mus_MutePSG),d0
-;		jsr	(Play_Music).l
-
 locret_7F06:
 		rts
 ; ---------------------------------------------------------------------------
@@ -15689,8 +15727,29 @@ DriverOptions_Load:
 		lea	(SRAM_driver_charge).l,a0
 		movep.w	0(a0),d0
 		cmpi.b	#SMPS_SpindashCharge_S3,d0
-		bhi.s	.close
+		bhi.s	.flags
 		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w
+
+.flags:
+		lea	(SRAM_driver_noattack).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#1,d0
+		bhi.s	.delay
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_smps_no_attack).w
+
+.delay:
+		lea	(SRAM_driver_delay).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#1,d0
+		bhi.s	.fm6
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_smps_delay_frame).w
+
+.fm6:
+		lea	(SRAM_driver_fm6).l,a0
+		movep.w	0(a0),d0
+		cmpi.b	#1,d0
+		bhi.s	.close
+		move.b	d0,(Clone_Driver_RAM+SMPS_RAM.v_smps_enable_fm6).w
 
 .close:
 		move.b	#0,(SRAM_access_flag).l
@@ -15701,7 +15760,7 @@ DriverOptions_Load:
 
 ; =============== S U B R O U T I N E =======================================
 
-; Write the live kit and spindash mode. Does not touch Sound_test_sound.
+; Write the live driver options. Does not touch Sound_test_sound.
 
 DriverOptions_Save:
 		move.w	sr,-(sp)
@@ -15717,6 +15776,18 @@ DriverOptions_Save:
 		moveq	#0,d0
 		move.b	(Clone_Driver_RAM+SMPS_RAM.v_spindash_charge_mode).w,d0
 		lea	(SRAM_driver_charge).l,a0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_no_attack).w,d0
+		lea	(SRAM_driver_noattack).l,a0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_delay_frame).w,d0
+		lea	(SRAM_driver_delay).l,a0
+		movep.w	d0,0(a0)
+		moveq	#0,d0
+		move.b	(Clone_Driver_RAM+SMPS_RAM.v_smps_enable_fm6).w,d0
+		lea	(SRAM_driver_fm6).l,a0
 		movep.w	d0,0(a0)
 		move.b	#0,(SRAM_access_flag).l
 		move.w	(sp)+,sr
